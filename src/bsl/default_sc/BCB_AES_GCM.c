@@ -387,11 +387,13 @@ int BSLX_BCB_Encrypt(BSLX_BCB_t *bcb_context)
         if (retval == BSL_SUCCESS)
         {
             btsd_write = BSL_BundleCtx_WriteBTSD(bcb_context->bundle, bcb_context->target_block.block_num, output_len);
+            // GCOV_EXCL_START
             if (!btsd_write)
             {
                 BSL_LOG_ERR("Failed to construct writer");
                 retval = BSL_ERR_HOST_CALLBACK_FAILED;
             }
+            // GCOV_EXCL_STOP
         }
     }
 
