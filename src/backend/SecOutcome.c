@@ -145,7 +145,6 @@ static bool BSL_AbsSecBlock_ContainsResult(const BSL_AbsSecBlock_t *abs_sec_bloc
     ASSERT_PRECONDITION(BSL_AbsSecBlock_IsConsistent(abs_sec_block));
     ASSERT_POSTCONDITION(BSL_SecResult_IsConsistent(actual));
 
-    BSL_AbsSecBlock_Print(abs_sec_block);
     for (size_t index = 0; index < BSLB_SecResultList_size(abs_sec_block->results); index++)
     {
         BSL_SecResult_t *expected = BSLB_SecResultList_get(abs_sec_block->results, index);
