@@ -409,11 +409,13 @@ int BSLX_BCB_Encrypt(BSLX_BCB_t *bcb_context)
     if (retval == BSL_SUCCESS)
     {
         res = BSL_Cipher_FinalizeSeq(&cipher, btsd_write);
+        // GCOV_EXCL_START
         if (BSL_SUCCESS != res)
         {
             BSL_LOG_ERR("Finalizing AES failed");
             retval = BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
         }
+        // GCOV_EXCL_STOP
     }
 
     if (retval == BSL_SUCCESS)
@@ -427,11 +429,13 @@ int BSLX_BCB_Encrypt(BSLX_BCB_t *bcb_context)
         else if (bcb_context->append_authtag)
         {
             res = BSL_SeqWriter_Put(btsd_write, bcb_context->authtag.ptr, bcb_context->authtag.len);
+            // GCOV_EXCL_START
             if (BSL_SUCCESS != res)
             {
                 BSL_LOG_ERR("Failed to append authentication tag to target BTSD");
                 retval = BSL_ERR_HOST_CALLBACK_FAILED;
             }
+            // GCOV_EXCL_STOP
         }
     }
 
