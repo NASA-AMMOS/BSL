@@ -166,6 +166,16 @@ static int BSLX_BCB_Decrypt(BSLX_BCB_t *bcb_context)
         retval = BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
     }
 
+    if ((retval == BSL_SUCCESS) && bcb_context->authtag_result_present)
+    {
+        const size_t tag_len = BSL_Cipher_TagLen(&cipher);
+        if (bcb_context->authtag.len != tag_len)
+        {
+            BSL_LOG_ERR("Auth tag length %zu does not match expected %zu", bcb_context->authtag.len, tag_len);
+            retval = BSL_ERR_SECURITY_CONTEXT_FAILED;
+        }
+    }
+
     if (retval == BSL_SUCCESS)
     {
         if (BSL_SUCCESS != BSL_Cipher_AddAadBuffer(&cipher, bcb_context->aad.ptr, bcb_context->aad.len))

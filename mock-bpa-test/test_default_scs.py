@@ -56,6 +56,11 @@ EXAMPLE_A_2_WITH_BCB = """\
 """
 """ Bundle with BCB over target #1, adjusted sec block to #2 with flags 0x1"""
 
+EXAMPLE_A_2_WITH_BCB_SHORT_TAG = EXAMPLE_A_2_WITH_BCB.replace(
+    "h'EFA4B5AC0108E3816C5606479801BC04'", "h'EF'"
+)
+""" Bundle with BCB carrying a truncated authentication tag result """
+
 EXAMPLE_EMPTY_PAYLOAD = """\
 [_
     [7, 0, 0, [2, [1, 2]], [2, [2, 1]], [2, [2, 1]], [0, 40], 1000000],
@@ -523,6 +528,38 @@ class TestBcbAesGcm(TestAgent):
                 _TestCase(
                     input_data=EXAMPLE_A_2_WITH_BCB,
                     expected_output=".*<ERROR>.* AAD scope mismatch, needed 1 got 0",
+                    sec_src_eid="ipn:1.0",
+                    policy_config=polfile_path,
+                    bundle_dest_loc=BundleDestLoc.APPIN,
+                    key_set="data/default-scs/keyset-1.json",
+                    input_data_format=DataFormat.CBORDIAG,
+                    expected_output_format=DataFormat.ERR,
+                )
+            )
+
+    def test_exampleA_2_acceptor_failure_truncated_tag(self):
+        self._single_test(
+            _TestCase(
+                input_data=EXAMPLE_A_2_WITH_BCB_SHORT_TAG,
+                expected_output=".*<ERROR>.* Auth tag length 1 does not match expected 16",
+                sec_src_eid="ipn:1.0",
+                policy_config="data/default-scs/policy-exA.2-accept.json",
+                bundle_dest_loc=BundleDestLoc.APPIN,
+                key_set="data/default-scs/keyset-1.json",
+                input_data_format=DataFormat.CBORDIAG,
+                expected_output_format=DataFormat.ERR,
+            )
+        )
+
+    def test_exampleA_2_verifier_failure_truncated_tag(self):
+        with sc_config_modifier(
+            orig=os.path.join(OWNPATH, "data/default-scs/policy-exA.2-accept.json"),
+            role="v",
+        ) as polfile_path:
+            self._single_test(
+                _TestCase(
+                    input_data=EXAMPLE_A_2_WITH_BCB_SHORT_TAG,
+                    expected_output=".*<ERROR>.* Auth tag length 1 does not match expected 16",
                     sec_src_eid="ipn:1.0",
                     policy_config=polfile_path,
                     bundle_dest_loc=BundleDestLoc.APPIN,
