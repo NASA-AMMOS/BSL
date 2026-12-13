@@ -1962,7 +1962,11 @@ static void BSLX_CoseSc_Mac_VerifyAccept(BSLX_CoseSc_t *ctx, const BSL_Variant_t
 static void BSLX_CoseSc_Encrypt_Compute(BSLX_CoseSc_t *ctx, const BSLX_CoseMsg_Headers_t *headers, const char *context,
                                         BSL_CipherMode_e mode)
 {
-    ASSERT_PRECONDITION(ctx->full_iv.len > 0);
+    if (ctx->full_iv.len == 0)
+    {
+        ctx->status = BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
+        return;
+    }
     int res;
 
     BSL_Crypto_AESVariant_e bsl_aes_var;
