@@ -20,7 +20,7 @@ the prime contract 80NM0018D0004 between the Caltech and NASA under
 subcontract 1700763.
 ]]
 
-if(BUILD_UNITTEST OR BUILD_FUZZING)
+if(BUILD_UNITTEST OR BUILD_FUZZING OR BUILD_BENCHMARK)
   add_library(bsl_test_utils)
   target_sources(
       bsl_test_utils
@@ -52,12 +52,12 @@ if(BUILD_UNITTEST OR BUILD_FUZZING)
       ARCHIVE
           COMPONENT devel
   )
-endif(BUILD_UNITTEST OR BUILD_FUZZING)
+endif(BUILD_UNITTEST OR BUILD_FUZZING OR BUILD_BENCHMARK)
 
 set(LIB_ORDERED bsl_mock_bpa bsl_crypto bsl_test_utils)
 
 if(BUILD_UNITTEST AND NOT BUILD_FUZZING)
-  set(UNITY_ROOT "${CMAKE_SOURCE_DIR}/deps/unity")
+  set(UNITY_SOURCE_ROOT "${CMAKE_SOURCE_DIR}/deps/unity")
   find_package(unitytools)
 
   add_unity_test(SOURCE test_qcbor.c)
@@ -149,6 +149,9 @@ if(BUILD_FUZZING)
   add_fuzz_test(SOURCE fuzz_CoseMsg_Encrypt_cbor.cpp RUNS_COUNT 500000)
   target_link_libraries(fuzz_CoseMsg_Encrypt_cbor PUBLIC ${LIB_ORDERED})
 
+  add_fuzz_test(SOURCE fuzz_CoseMsg_Sign1_cbor.cpp RUNS_COUNT 1000000)
+  target_link_libraries(fuzz_CoseMsg_Sign1_cbor PUBLIC ${LIB_ORDERED})
+
   add_fuzz_test(SOURCE fuzz_CoseContext_bib_acceptor.cpp RUNS_COUNT 500000)
   target_link_libraries(fuzz_CoseContext_bib_acceptor PUBLIC ${LIB_ORDERED})
 
@@ -176,3 +179,20 @@ if(BUILD_FUZZING)
   target_link_libraries(fuzz_PolicyParser_LoadFd PUBLIC ${LIB_ORDERED})
 
 endif(BUILD_FUZZING)
+
+if(BUILD_BENCHMARK)
+  add_executable(bench_crypto bench_crypto.cpp)
+  target_link_libraries(bench_crypto PRIVATE ${LIB_ORDERED} benchmark::benchmark benchmark::benchmark_main)
+  add_test(
+    NAME bench_crypto 
+    COMMAND
+      taskset -c 0
+      ./bench_crypto --v=0
+      --benchmark_time_unit=ns 
+      --benchmark_min_warmup_time=0.2
+      --benchmark_min_time=1.0s
+  )
+  set_tests_properties(bench_crypto PROPERTIES
+    ENVIRONMENT "TEST_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+endif(BUILD_BENCHMARK)
