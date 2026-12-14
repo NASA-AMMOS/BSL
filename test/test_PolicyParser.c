@@ -26,13 +26,14 @@
  */
 #include "DefaultScUtils.h"
 
+#include <bsl/default_sc/DefaultSecContext.h>
 #include <bsl/sample_pp/PolicyParser.h>
 #include <bsl/sample_pp/PolicyParserPrivate.h>
 #include <bsl/mock_bpa/MockBPA.h>
-#include <bsl/default_sc/DefaultSecContext.h>
+
+#include <jansson.h>
 
 #include <fcntl.h>
-#include <jansson.h>
 #include <unistd.h>
 #include <unity.h>
 
@@ -108,7 +109,7 @@ void test_PolicyParser_GetNumberInt(void)
 {
     int64_t value;
     json_t *integer = json_integer(123);
-    json_t *text = json_string("0x10");
+    json_t *text    = json_string("0x10");
     json_t *invalid = json_true();
 
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetNumberInt(integer, &value));
@@ -126,9 +127,9 @@ void test_PolicyParser_GetBytesHex(void)
 {
     BSL_Data_t bytes;
     BSL_Data_Init(&bytes);
-    json_t *text = json_string("0xdeadbeef");
+    json_t *text       = json_string("0xdeadbeef");
     json_t *plain_text = json_string("deadbeef");
-    json_t *invalid = json_integer(1);
+    json_t *invalid    = json_integer(1);
 
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBytesHex(text, &bytes));
     TEST_ASSERT_EQUAL_size_t(4, bytes.len);
@@ -147,13 +148,13 @@ void test_PolicyParser_GetBytesHex(void)
 
 void test_PolicyParser_GetBoolean(void)
 {
-    bool value;
-    json_t *true_value = json_true();
+    bool    value;
+    json_t *true_value  = json_true();
     json_t *false_value = json_false();
-    json_t *zero = json_integer(0);
-    json_t *nonzero = json_integer(-1);
-    json_t *text = json_string("false");
-    json_t *invalid = json_null();
+    json_t *zero        = json_integer(0);
+    json_t *nonzero     = json_integer(-1);
+    json_t *text        = json_string("false");
+    json_t *invalid     = json_null();
 
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBoolean(true_value, &value));
     TEST_ASSERT_TRUE(value);
@@ -179,13 +180,13 @@ void test_PolicyParser_OptionHandlers(void)
 {
     BSLB_VariantPtrMap_t options;
     BSLB_VariantPtrMap_init(options);
-    json_t *key_name = json_string("test-key");
-    json_t *number = json_integer(1);
-    json_t *hex = json_string("deadbeef");
-    json_t *scope = json_object();
-    json_t *bad_scope_key = json_object();
+    json_t *key_name        = json_string("test-key");
+    json_t *number          = json_integer(1);
+    json_t *hex             = json_string("deadbeef");
+    json_t *scope           = json_object();
+    json_t *bad_scope_key   = json_object();
     json_t *bad_scope_value = json_object();
-    json_t *unknown = json_null();
+    json_t *unknown         = json_null();
     json_object_set_new(scope, "1", json_integer(1));
     json_object_set_new(bad_scope_key, "bad", json_integer(1));
     json_object_set_new(bad_scope_value, "1", json_true());

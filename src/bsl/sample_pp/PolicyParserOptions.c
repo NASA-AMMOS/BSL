@@ -33,13 +33,6 @@
 #include <errno.h>
 #include <strings.h>
 
-/** Read a text value as long integer.
- * The entire text must be consumed to be valid.
- *
- * @param[out] as_int The output value.
- * @param[in] ptr The text pointer.
- * @param len The text length (excluding null terminator).
- */
 int BSLP_GetTextAsInt(int64_t *as_int, const char *ptr, size_t len)
 {
     char *endp;
@@ -57,10 +50,6 @@ int BSLP_GetTextAsInt(int64_t *as_int, const char *ptr, size_t len)
     return BSL_SUCCESS;
 }
 
-/** Read a JSON value as long integer, either directly or from text.
- * @param[in] value The value to interpret.
- * @param[out] as_int The output value.
- */
 int BSLP_GetNumberInt(const json_t *value, int64_t *as_int)
 {
     if (json_is_integer(value))
@@ -82,10 +71,6 @@ int BSLP_GetNumberInt(const json_t *value, int64_t *as_int)
     return BSL_SUCCESS;
 }
 
-/** Read a JSON value as hexadecimal bytes from text.
- * @param[in] value The value to interpret.
- * @param[out] as_bytes The output value.
- */
 int BSLP_GetBytesHex(const json_t *value, BSL_Data_t *as_bytes)
 {
     const char *text_ptr = json_string_value(value);
@@ -103,10 +88,6 @@ int BSLP_GetBytesHex(const json_t *value, BSL_Data_t *as_bytes)
     return BSL_TextUtil_Base16_Decode(as_bytes, text_ptr, text_len);
 }
 
-/** Read a JSON value as a boolean, either directly or from text.
- * @param[in] value The value to interpret.
- * @param[out] as_bool The output value.
- */
 int BSLP_GetBoolean(const json_t *value, bool *as_bool)
 {
     if (json_is_boolean(value))
@@ -131,13 +112,6 @@ int BSLP_GetBoolean(const json_t *value, bool *as_bool)
     }
 }
 
-/** Add an option variant if a value is non-null or erase it if the value is null.
- *
- * @param[in] options The map to modify.
- * @param key The option ID.
- * @param value The config value.
- * @return Non-NULL if value is to be set or NULL.
- */
 BSL_Variant_t *BSLP_OptionAddOrErase(BSLB_VariantPtrMap_t options, int64_t key, const json_t *value)
 {
     if (json_is_null(value))
@@ -151,12 +125,6 @@ BSL_Variant_t *BSLP_OptionAddOrErase(BSLB_VariantPtrMap_t options, int64_t key, 
     }
 }
 
-/// Type for individual option handling according to each SC
-
-
-/** Handle options for Security context ID 1.
- * Matches ::BSLP_OptionHandler_f signature.
- */
 int BSLP_PolicyOptions_SC1(BSLB_VariantPtrMap_t options, const char *id_str, json_t *value) // NOSONAR
 {
     if (0 == strcmp(id_str, "key_name"))
@@ -224,9 +192,6 @@ int BSLP_PolicyOptions_SC1(BSLB_VariantPtrMap_t options, const char *id_str, jso
     return BSL_SUCCESS;
 }
 
-/** Handle options for Security context ID 2.
- * Matches ::BSLP_OptionHandler_f signature.
- */
 int BSLP_PolicyOptions_SC2(BSLB_VariantPtrMap_t options, const char *id_str, json_t *value) // NOSONAR
 {
     if (0 == strcmp(id_str, "key_name"))
