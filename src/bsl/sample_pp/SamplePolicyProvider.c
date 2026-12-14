@@ -581,7 +581,7 @@ void BSLP_PolicyProvider_ClearRules(BSLP_PolicyProvider_t *self)
 int BSLP_PolicyProvider_ReplaceRuleById(BSLP_PolicyProvider_t *self, int64_t rule_id, BSLP_PolicyRule_t *rule,
                                         BSLP_PolicyPredicate_t *predicate)
 {
-    ASSERT_ARG_NONNULL(self);
+    CHK_ARG_NONNULL(self);
 
     // GCOV_EXCL_START
     if (!BSLP_PolicyRule_IsConsistent(rule) || (rule->rule_id != rule_id)
@@ -701,10 +701,7 @@ void BSLP_PolicyPredicate_Move(BSLP_PolicyPredicate_t *self, BSLP_PolicyPredicat
 bool BSLP_PolicyPredicate_IsMatch(const BSLP_PolicyPredicate_t *self, BSL_PolicyLocation_e location,
                                   const BSL_HostEID_t *src_eid, const BSL_HostEID_t *dst_eid)
 {
-    if (!BSLP_PolicyPredicate_IsConsistent(self))
-    {
-        return false;
-    }
+    CHK_AS_BOOL(BSLP_PolicyPredicate_IsConsistent(self));
 
     bool is_location_match    = location == self->location;
     bool is_src_pattern_match = BSL_HostEIDPattern_IsMatch(&self->src_eid_pattern, src_eid);
