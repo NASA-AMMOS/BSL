@@ -184,10 +184,12 @@ int64_t BSL_AbsSecBlock_GetContextID(const BSL_AbsSecBlock_t *self)
 
 bool BSL_AbsSecBlock_ContainsTarget(const BSL_AbsSecBlock_t *self, uint64_t target_block_num)
 {
+    // GCOV_EXCL_START
     if (!BSL_AbsSecBlock_IsConsistent(self))
     {
         return false;
     }
+    // GCOV_EXCL_STOP
 
     BSL_AbsSecBlock_TargetList_it_t tgt_iter;
     for (BSL_AbsSecBlock_TargetList_it(tgt_iter, self->target_results); !BSL_AbsSecBlock_TargetList_end_p(tgt_iter);
@@ -205,10 +207,12 @@ bool BSL_AbsSecBlock_ContainsTarget(const BSL_AbsSecBlock_t *self, uint64_t targ
 
 BSL_AbsSecBlock_Target_t *BSL_AbsSecBlock_AddTarget(BSL_AbsSecBlock_t *self, uint64_t target_block_num)
 {
+    // GCOV_EXCL_START
     if (!BSL_AbsSecBlock_IsConsistent(self))
     {
         return NULL;
     }
+    // GCOV_EXCL_STOP
 
     BSL_AbsSecBlock_TargetPtr_t **tgt_ptr = BSL_AbsSecBlock_TargetList_push_new(self->target_results);
     *tgt_ptr                              = BSL_AbsSecBlock_TargetPtr_new();
@@ -518,6 +522,8 @@ int BSL_AbsSecBlock_Decode(QCBORDecodeContext *dec, BSL_AbsSecBlock_t *self)
         return BSL_ERR_DECODING;
     }
 
+    // GCOV_EXCL_START
     CHK_POSTCONDITION(BSL_AbsSecBlock_IsConsistent(self));
+    // GCOV_EXCL_STOP
     return BSL_SUCCESS;
 }

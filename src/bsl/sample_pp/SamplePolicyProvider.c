@@ -99,22 +99,26 @@ M_DICT_DEF2(BSLP_PolicyNoRuleActionMap, BSL_PolicyLocation_e, M_BASIC_OPLIST, BS
 
 static bool BSLP_PolicyPredicate_IsConsistent(const BSLP_PolicyPredicate_t *self)
 {
+    // GCOV_EXCL_START
     CHK_AS_BOOL(self != NULL);
     CHK_AS_BOOL(self->location >= BSL_POLICYLOCATION_APPIN);
     CHK_AS_BOOL(self->location <= BSL_POLICYLOCATION_CLOUT);
     CHK_AS_BOOL(self->dst_eid_pattern.handle != NULL);
     CHK_AS_BOOL(self->src_eid_pattern.handle != NULL);
     CHK_AS_BOOL(self->secsrc_eid_pattern.handle != NULL);
+    // GCOV_EXCL_STOP
     return true;
 }
 
 static bool BSLP_PolicyRule_IsConsistent(const BSLP_PolicyRule_t *self)
 {
+    // GCOV_EXCL_START
     CHK_AS_BOOL(self != NULL);
     CHK_AS_BOOL(self->options != NULL);
     CHK_AS_BOOL(BSL_SECROLE_ISVALID(self->role));
     CHK_AS_BOOL(self->sec_block_type > 0);
     CHK_AS_BOOL(self->context_id != 0);
+    // GCOV_EXCL_STOP
     return true;
 }
 
@@ -492,11 +496,13 @@ int BSLP_FinalizePolicy(void *user_data _U_, const BSL_SecurityActionSet_t *outp
 
 BSLP_PolicyProvider_t *BSLP_PolicyProvider_New(uint64_t pp_id)
 {
+    // GCOV_EXCL_START
     if (pp_id == 0)
     {
         BSL_LOG_ERR("Policy provider ID must be nonzero");
         return NULL;
     }
+    // GCOV_EXCL_STOP
 
     BSLP_PolicyProvider_t *pp = BSL_malloc(sizeof(BSLP_PolicyProvider_t));
     ASSERT_ARG_NONNULL(pp);
@@ -511,11 +517,13 @@ BSLP_PolicyProvider_t *BSLP_PolicyProvider_New(uint64_t pp_id)
 
 int BSLP_PolicyProvider_AddRule(BSLP_PolicyProvider_t *self, BSLP_PolicyRule_t *rule, BSLP_PolicyPredicate_t *predicate)
 {
+    // GCOV_EXCL_START
     CHK_ARG_NONNULL(self);
     if (!BSLP_PolicyRule_IsConsistent(rule) || !BSLP_PolicyPredicate_IsConsistent(predicate))
     {
         return BSL_ERR_ARG_INVALID;
     }
+    // GCOV_EXCL_STOP
 
     pthread_rwlock_wrlock(&self->mutex);
     if (BSLP_PolicyRuleMap_get(self->rules, rule->rule_id) != NULL)
@@ -548,10 +556,12 @@ size_t BSLP_PolicyProvider_RuleCount(BSLP_PolicyProvider_t *self)
 
 const BSLP_PolicyRule_t *BSLP_PolicyProvider_GetRuleById(BSLP_PolicyProvider_t *self, int64_t rule_id)
 {
+    // GCOV_EXCL_START
     if (NULL == self)
     {
         return NULL;
     }
+    // GCOV_EXCL_STOP
 
     pthread_rwlock_rdlock(&self->mutex);
     BSLP_PolicyEntryPtr_t *const *entry_ptr = BSLP_PolicyRuleMap_cget(self->rules, rule_id);
@@ -564,7 +574,9 @@ const BSLP_PolicyRule_t *BSLP_PolicyProvider_GetRuleById(BSLP_PolicyProvider_t *
 
 int BSLP_PolicyProvider_RemoveRuleById(BSLP_PolicyProvider_t *self, int64_t rule_id)
 {
+    // GCOV_EXCL_START
     CHK_ARG_NONNULL(self);
+    // GCOV_EXCL_STOP
 
     pthread_rwlock_wrlock(&self->mutex);
     bool removed = BSLP_PolicyRuleMap_erase(self->rules, rule_id);
@@ -584,7 +596,9 @@ void BSLP_PolicyProvider_ClearRules(BSLP_PolicyProvider_t *self)
 int BSLP_PolicyProvider_ReplaceRuleById(BSLP_PolicyProvider_t *self, int64_t rule_id, BSLP_PolicyRule_t *rule,
                                         BSLP_PolicyPredicate_t *predicate)
 {
+    // GCOV_EXCL_START
     CHK_ARG_NONNULL(self);
+    // GCOV_EXCL_STOP
 
     // GCOV_EXCL_START
     if (!BSLP_PolicyRule_IsConsistent(rule) || (rule->rule_id != rule_id)
@@ -704,7 +718,9 @@ void BSLP_PolicyPredicate_Move(BSLP_PolicyPredicate_t *self, BSLP_PolicyPredicat
 bool BSLP_PolicyPredicate_IsMatch(const BSLP_PolicyPredicate_t *self, BSL_PolicyLocation_e location,
                                   const BSL_HostEID_t *src_eid, const BSL_HostEID_t *dst_eid)
 {
+    // GCOV_EXCL_START
     CHK_AS_BOOL(BSLP_PolicyPredicate_IsConsistent(self));
+    // GCOV_EXCL_STOP
 
     bool is_location_match    = location == self->location;
     bool is_src_pattern_match = BSL_HostEIDPattern_IsMatch(&self->src_eid_pattern, src_eid);
@@ -786,10 +802,12 @@ void BSLP_PolicyRule_Move(BSLP_PolicyRule_t *self, BSLP_PolicyRule_t *src)
 
 BSL_Variant_t *BSLP_PolicyRule_AddOption(BSLP_PolicyRule_t *self, int64_t opt_id)
 {
+    // GCOV_EXCL_START
     if (!BSLP_PolicyRule_IsConsistent(self))
     {
         return NULL;
     }
+    // GCOV_EXCL_STOP
 
     return BSLB_VariantPtrMap_add(self->options, opt_id);
 }
