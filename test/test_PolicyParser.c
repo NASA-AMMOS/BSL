@@ -27,9 +27,12 @@
 #include "DefaultScUtils.h"
 
 #include <bsl/sample_pp/PolicyParser.h>
+#include <bsl/sample_pp/PolicyParserPrivate.h>
 #include <bsl/mock_bpa/MockBPA.h>
+#include <bsl/default_sc/DefaultSecContext.h>
 
 #include <fcntl.h>
+#include <jansson.h>
 #include <unistd.h>
 #include <unity.h>
 
@@ -89,6 +92,179 @@ void test_PolicyParser_ReadConfigInvalid(const char *filename)
     TEST_ASSERT_EQUAL_INT(0, close(infd));
 
     TEST_ASSERT_EQUAL_size_t(0, BSLP_PolicyProvider_RuleCount(policy));
+}
+
+void test_PolicyParser_GetTextAsInt(void)
+{
+    int64_t value;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetTextAsInt(&value, "-42", 3));
+    TEST_ASSERT_EQUAL_INT64(-42, value);
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_GetTextAsInt(&value, "42x", 3));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_GetTextAsInt(&value, "9223372036854775808", 19));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_GetTextAsInt(&value, "-9223372036854775809", 20));
+}
+
+void test_PolicyParser_GetNumberInt(void)
+{
+    int64_t value;
+    json_t *integer = json_integer(123);
+    json_t *text = json_string("0x10");
+    json_t *invalid = json_true();
+
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetNumberInt(integer, &value));
+    TEST_ASSERT_EQUAL_INT64(123, value);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetNumberInt(text, &value));
+    TEST_ASSERT_EQUAL_INT64(16, value);
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_GetNumberInt(invalid, &value));
+
+    json_decref(integer);
+    json_decref(text);
+    json_decref(invalid);
+}
+
+void test_PolicyParser_GetBytesHex(void)
+{
+    BSL_Data_t bytes;
+    BSL_Data_Init(&bytes);
+    json_t *text = json_string("0xdeadbeef");
+    json_t *plain_text = json_string("deadbeef");
+    json_t *invalid = json_integer(1);
+
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBytesHex(text, &bytes));
+    TEST_ASSERT_EQUAL_size_t(4, bytes.len);
+    TEST_ASSERT_EQUAL_HEX8(0xde, bytes.ptr[0]);
+    TEST_ASSERT_EQUAL_HEX8(0xef, bytes.ptr[3]);
+    BSL_Data_Deinit(&bytes);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBytesHex(plain_text, &bytes));
+    TEST_ASSERT_EQUAL_size_t(4, bytes.len);
+    BSL_Data_Deinit(&bytes);
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBytesHex(invalid, &bytes));
+
+    json_decref(text);
+    json_decref(plain_text);
+    json_decref(invalid);
+}
+
+void test_PolicyParser_GetBoolean(void)
+{
+    bool value;
+    json_t *true_value = json_true();
+    json_t *false_value = json_false();
+    json_t *zero = json_integer(0);
+    json_t *nonzero = json_integer(-1);
+    json_t *text = json_string("false");
+    json_t *invalid = json_null();
+
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBoolean(true_value, &value));
+    TEST_ASSERT_TRUE(value);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBoolean(false_value, &value));
+    TEST_ASSERT_FALSE(value);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBoolean(zero, &value));
+    TEST_ASSERT_FALSE(value);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBoolean(nonzero, &value));
+    TEST_ASSERT_TRUE(value);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBoolean(text, &value));
+    TEST_ASSERT_TRUE(value);
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_GetBoolean(invalid, &value));
+
+    json_decref(true_value);
+    json_decref(false_value);
+    json_decref(zero);
+    json_decref(nonzero);
+    json_decref(text);
+    json_decref(invalid);
+}
+
+void test_PolicyParser_OptionHandlers(void)
+{
+    BSLB_VariantPtrMap_t options;
+    BSLB_VariantPtrMap_init(options);
+    json_t *key_name = json_string("test-key");
+    json_t *number = json_integer(1);
+    json_t *hex = json_string("deadbeef");
+    json_t *scope = json_object();
+    json_t *bad_scope_key = json_object();
+    json_t *bad_scope_value = json_object();
+    json_t *unknown = json_null();
+    json_object_set_new(scope, "1", json_integer(1));
+    json_object_set_new(bad_scope_key, "bad", json_integer(1));
+    json_object_set_new(bad_scope_value, "1", json_true());
+
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "key_name", key_name));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "sha_variant", number));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "scope_flags", number));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "key_wrap", json_true()));
+    TEST_ASSERT_EQUAL_size_t(4, BSLB_VariantPtrMap_size(options));
+    TEST_ASSERT_NOT_NULL(BSLB_VariantPtrMap_get(options, BSLX_BIB_OPT_KEY_ID));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "sha_variant", key_name));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "scope_flags", json_true()));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "key_wrap", scope));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "key_name", number));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "unknown", unknown));
+
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "key_name", key_name));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "aes_variant", number));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "aad_scope", number));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "append_authtag", json_false()));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "key_wrap", json_true()));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "key_name", number));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "aes_variant", key_name));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "aad_scope", key_name));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "append_authtag", scope));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "key_wrap", scope));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "unknown", unknown));
+
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "key_name", key_name));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "key_id", hex));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "target_alg", number));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "aad_scope", scope));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "iv_base", hex));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "iv_counter_offset", number));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "salt_length", number));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "salt_base", hex));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "salt_counter_offset", number));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "sign_deterministic", json_true()));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "key_name", number));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "key_id", number));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "target_alg", key_name));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "aad_scope", number));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "aad_scope", bad_scope_key));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "aad_scope", bad_scope_value));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "iv_base", number));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "iv_counter_offset", key_name));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "salt_length", key_name));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "salt_base", number));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "salt_counter_offset", key_name));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "sign_deterministic", scope));
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "unknown", unknown));
+
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "key_name", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "sha_variant", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "scope_flags", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC1(options, "key_wrap", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "key_name", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "aes_variant", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "aad_scope", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "append_authtag", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC2(options, "key_wrap", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "key_name", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "key_id", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "target_alg", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "aad_scope", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "iv_base", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "iv_counter_offset", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "salt_length", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "salt_base", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "salt_counter_offset", unknown));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSLP_PolicyOptions_SC3(options, "sign_deterministic", unknown));
+    json_decref(key_name);
+    json_decref(number);
+    json_decref(hex);
+    json_decref(scope);
+    json_decref(bad_scope_key);
+    json_decref(bad_scope_value);
+    json_decref(unknown);
+    BSLB_VariantPtrMap_clear(options);
 }
 
 void test_PolicyParser_ReplacesExistingRuleId(void)

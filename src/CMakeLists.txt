@@ -158,6 +158,8 @@ target_sources(bsl_sample_pp
                 bsl/sample_pp/SamplePolicyProvider.h
     PRIVATE
         bsl/sample_pp/PolicyParser.c
+        bsl/sample_pp/PolicyParserOptions.c
+        bsl/sample_pp/PolicyParserPrivate.h
         bsl/sample_pp/SamplePolicyProvider.c
 )
 set_target_properties(bsl_sample_pp
