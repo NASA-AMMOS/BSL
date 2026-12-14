@@ -511,7 +511,7 @@ BSLP_PolicyProvider_t *BSLP_PolicyProvider_New(uint64_t pp_id)
 
 int BSLP_PolicyProvider_AddRule(BSLP_PolicyProvider_t *self, BSLP_PolicyRule_t *rule, BSLP_PolicyPredicate_t *predicate)
 {
-    ASSERT_ARG_NONNULL(self);
+    CHK_ARG_NONNULL(self);
     if (!BSLP_PolicyRule_IsConsistent(rule) || !BSLP_PolicyPredicate_IsConsistent(predicate))
     {
         return BSL_ERR_ARG_INVALID;
@@ -548,7 +548,10 @@ size_t BSLP_PolicyProvider_RuleCount(BSLP_PolicyProvider_t *self)
 
 const BSLP_PolicyRule_t *BSLP_PolicyProvider_GetRuleById(BSLP_PolicyProvider_t *self, int64_t rule_id)
 {
-    ASSERT_ARG_NONNULL(self);
+    if (NULL == self)
+    {
+        return NULL;
+    }
 
     pthread_rwlock_rdlock(&self->mutex);
     BSLP_PolicyEntryPtr_t *const *entry_ptr = BSLP_PolicyRuleMap_cget(self->rules, rule_id);
@@ -561,7 +564,7 @@ const BSLP_PolicyRule_t *BSLP_PolicyProvider_GetRuleById(BSLP_PolicyProvider_t *
 
 int BSLP_PolicyProvider_RemoveRuleById(BSLP_PolicyProvider_t *self, int64_t rule_id)
 {
-    ASSERT_ARG_NONNULL(self);
+    CHK_ARG_NONNULL(self);
 
     pthread_rwlock_wrlock(&self->mutex);
     bool removed = BSLP_PolicyRuleMap_erase(self->rules, rule_id);
