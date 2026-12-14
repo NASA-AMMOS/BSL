@@ -13,6 +13,16 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * This work was performed for the Jet Propulsion Laboratory, California
+ * Institute of Technology, sponsored by the United States Government under
+ * the prime contract 80NM0018D0004 between the Caltech and NASA under
+ * subcontract 1700763.
+ */
+/**
+ * @file
+ * @ingroup sample_pp
+ * Private header with helper functions for JSON policy parsing, using Jansson internal dependency
  */
 #ifndef BSLP_POLICY_PARSER_PRIVATE_H_
 #define BSLP_POLICY_PARSER_PRIVATE_H_
