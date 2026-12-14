@@ -35,14 +35,21 @@
 
 int BSLP_GetTextAsInt(int64_t *as_int, const char *ptr, size_t len)
 {
+    if (len == 0)
+    {
+        BSL_LOG_ERR("Invalid text-as-integer: empty text");
+        return BSL_ERR_POLICY_CONFIG;
+    }
+
     char *endp;
+    errno   = 0;
     *as_int = strtoll(ptr, &endp, 0);
     if (endp != ptr + len)
     {
         BSL_LOG_ERR("Invalid text-as-integer: %s", ptr);
         return BSL_ERR_POLICY_CONFIG;
     }
-    if (((*as_int == LLONG_MIN) || (*as_int == LLONG_MAX)) && (errno == ERANGE))
+    if (errno == ERANGE)
     {
         BSL_LOG_ERR("Overflow in text-as-integer: %s", ptr);
         return BSL_ERR_POLICY_CONFIG;
