@@ -30,8 +30,6 @@
 
 #include "AbsSecBlock.h"
 
-#define BSL_ASB_PRINT_HEX_BUFFER_SIZE 256
-
 size_t BSL_AbsSecBlock_Sizeof(void)
 {
     return sizeof(BSL_AbsSecBlock_t);
@@ -67,7 +65,7 @@ void BSL_AbsSecBlock_Print(const BSL_AbsSecBlock_t *self)
         {
             size_t         blen = m_bstring_size(param->_bytes);
             const uint8_t *bptr = m_bstring_view(param->_bytes, 0, blen);
-            char           hex_str[BSL_ASB_PRINT_HEX_BUFFER_SIZE];
+            char           hex_str[2 * blen + 1];
             BSL_Log_DumpAsHexString(hex_str, sizeof(hex_str), bptr, blen);
             BSL_LOG_INFO("ASB  Param[%zu]: id=%" PRIu64 " %s", index, param->param_id, hex_str);
         }
@@ -79,7 +77,7 @@ void BSL_AbsSecBlock_Print(const BSL_AbsSecBlock_t *self)
 
         size_t         blen = m_bstring_size(sec_result->_bytes);
         const uint8_t *bptr = m_bstring_view(sec_result->_bytes, 0, blen);
-        char           hex_str[BSL_ASB_PRINT_HEX_BUFFER_SIZE];
+        char           hex_str[2 * blen + 1];
         BSL_Log_DumpAsHexString(hex_str, sizeof(hex_str), bptr, blen);
         BSL_LOG_INFO("ASB  Result[%zu]: tgt=%" PRIu64 ", id=%" PRIu64 " %s", index, sec_result->target_block_num,
                      sec_result->result_id, hex_str);

@@ -46,11 +46,10 @@ char *BSL_Log_DumpAsHexString(char *dstbuf, size_t dstlen, const uint8_t *srcbuf
     }
 
     const char   hex_digits[] = "0123456789ABCDEF";
-    const size_t max_bytes    = (dstlen - 1) / 2;
-    for (size_t i = 0; i < srclen && i < max_bytes; i++)
+    for (size_t i = 0; i < srclen && (((i * 2) + 1) < dstlen - 1); i++)
     {
-        dstbuf[2 * i]       = hex_digits[(srcbuf[i] >> 4) & 0x0F];
-        dstbuf[(2 * i) + 1] = hex_digits[srcbuf[i] & 0x0F];
+        dstbuf[(i * 2)]     = hex_digits[(srcbuf[i] >> 4) & 0x0F];
+        dstbuf[(i * 2) + 1] = hex_digits[srcbuf[i] & 0x0F];
     }
     return dstbuf;
 }
