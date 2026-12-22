@@ -37,12 +37,15 @@
 char *BSL_Log_DumpAsHexString(char *dstbuf, size_t dstlen, const uint8_t *srcbuf, size_t srclen)
 {
     ASSERT_ARG_NONNULL(dstbuf);
-    ASSERT_ARG_NONNULL(srcbuf);
     ASSERT_ARG_EXPR(dstlen > 0);
-    ASSERT_ARG_EXPR(srclen > 0);
 
     memset(dstbuf, 0, dstlen);
-    const char hex_digits[] = "0123456789ABCDEF";
+    if (srcbuf == NULL || srclen == 0)
+    {
+        return dstbuf;
+    }
+
+    const char   hex_digits[] = "0123456789ABCDEF";
     for (size_t i = 0; i < srclen && (((i * 2) + 1) < dstlen - 1); i++)
     {
         dstbuf[(i * 2)]     = hex_digits[(srcbuf[i] >> 4) & 0x0F];

@@ -117,27 +117,43 @@ int BSLX_BIB_InitFromSecOper(BSLX_BIB_t *self, const BSL_BundleRef_t *bundle, co
 
         if (param_id == BSL_SECPARAM_TYPE_KEY_ID)
         {
-            ASSERT_PRECONDITION(!is_int);
-            ASSERT_POSTCONDITION(BSL_SUCCESS == BSL_SecParam_GetAsTextstr(param, &self->key_id));
+            if (is_int || BSL_SUCCESS != BSL_SecParam_GetAsTextstr(param, &self->key_id))
+            {
+                BSL_LOG_ERR("Invalid BIB key ID parameter type");
+                return BSL_ERR_PROPERTY_CHECK_FAILED;
+            }
         }
         else if (param_id == RFC9173_BIB_PARAMID_SHA_VARIANT)
         {
-            ASSERT_PRECONDITION(is_int);
+            if (!is_int)
+            {
+                BSL_LOG_ERR("Invalid BIB SHA variant parameter type");
+                return BSL_ERR_PROPERTY_CHECK_FAILED;
+            }
             self->sha_variant = int_val;
         }
         else if (param_id == RFC9173_BIB_PARAMID_INTEG_SCOPE_FLAG)
         {
-            ASSERT_PRECONDITION(is_int);
+            if (!is_int)
+            {
+                BSL_LOG_ERR("Invalid BIB integrity scope parameter type");
+                return BSL_ERR_PROPERTY_CHECK_FAILED;
+            }
             self->integrity_scope_flags = int_val;
         }
         else if (param_id == RFC9173_BIB_PARAMID_WRAPPED_KEY)
         {
             BSL_LOG_DEBUG("BIB parsing Wrapped key parameter (optid=%" PRIu64 ")", param_id);
-            ASSERT_PRECONDITION(!is_int);
+            if (!BSL_SecParam_IsBytestr(param))
+            {
+                BSL_LOG_ERR("Invalid BIB wrapped key parameter type");
+                return BSL_ERR_PROPERTY_CHECK_FAILED;
+            }
             BSL_Data_t as_data;
             if (BSL_SecParam_GetAsBytestr(param, &as_data) < 0)
             {
-                continue;
+                BSL_LOG_ERR("Invalid BIB wrapped key parameter");
+                return BSL_ERR_PROPERTY_CHECK_FAILED;
             }
             if (BSL_Data_InitView(&self->wrapped_key, as_data.len, as_data.ptr) < 0)
             {
@@ -147,6 +163,11 @@ int BSLX_BIB_InitFromSecOper(BSLX_BIB_t *self, const BSL_BundleRef_t *bundle, co
         }
         else if (param_id == BSL_SECPARAM_USE_KEY_WRAP)
         {
+            if (!is_int)
+            {
+                BSL_LOG_ERR("Invalid BIB key-wrap parameter type");
+                return BSL_ERR_PROPERTY_CHECK_FAILED;
+            }
             const uint64_t arg_val = BSL_SecParam_GetAsUint64(param);
             BSL_LOG_DEBUG("Param[%" PRIu64 "]: USE_WRAPPED_KEY value = %" PRIu64, param_id, arg_val);
             self->keywrap = arg_val;

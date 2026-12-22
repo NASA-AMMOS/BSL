@@ -429,12 +429,16 @@ int BSLX_BCB_GetParams(const BSL_BundleRef_t *bundle, BSLX_BCB_t *bcb_context, c
         {
             case RFC9173_BCB_SECPARAM_IV:
             {
-                ASSERT_PRECONDITION(!is_int);
+                if (!BSL_SecParam_IsBytestr(param))
+                {
+                    BSL_LOG_ERR("Invalid BCB IV parameter type");
+                    return BSL_ERR_PROPERTY_CHECK_FAILED;
+                }
                 BSL_Data_t as_data;
                 if (BSL_SecParam_GetAsBytestr(param, &as_data) < 0)
                 {
-                    bcb_context->err_count++;
-                    break;
+                    BSL_LOG_ERR("Invalid BCB IV parameter");
+                    return BSL_ERR_PROPERTY_CHECK_FAILED;
                 }
                 if (BSL_Data_InitView(&bcb_context->iv, as_data.len, as_data.ptr) < 0)
                 {
@@ -446,7 +450,11 @@ int BSLX_BCB_GetParams(const BSL_BundleRef_t *bundle, BSLX_BCB_t *bcb_context, c
             case RFC9173_BCB_SECPARAM_AESVARIANT:
             {
                 BSL_LOG_DEBUG("BCB parsing AES variant (optid=%" PRIu64 ")", param_id);
-                ASSERT_PRECONDITION(is_int);
+                if (!is_int)
+                {
+                    BSL_LOG_ERR("Invalid BCB AES variant parameter type");
+                    return BSL_ERR_PROPERTY_CHECK_FAILED;
+                }
                 uint64_t val = BSL_SecParam_GetAsUint64(param);
                 if ((val < RFC9173_BCB_AES_VARIANT_A128GCM) || (val > RFC9173_BCB_AES_VARIANT_A256GCM))
                 {
@@ -459,12 +467,16 @@ int BSLX_BCB_GetParams(const BSL_BundleRef_t *bundle, BSLX_BCB_t *bcb_context, c
             case RFC9173_BCB_SECPARAM_WRAPPEDKEY:
             {
                 BSL_LOG_DEBUG("BCB parsing Wrapped key parameter (optid=%" PRIu64 ")", param_id);
-                ASSERT_PRECONDITION(!is_int);
+                if (!BSL_SecParam_IsBytestr(param))
+                {
+                    BSL_LOG_ERR("Invalid BCB wrapped key parameter type");
+                    return BSL_ERR_PROPERTY_CHECK_FAILED;
+                }
                 BSL_Data_t as_data;
                 if (BSL_SecParam_GetAsBytestr(param, &as_data) < 0)
                 {
-                    bcb_context->err_count++;
-                    break;
+                    BSL_LOG_ERR("Invalid BCB wrapped key parameter");
+                    return BSL_ERR_PROPERTY_CHECK_FAILED;
                 }
                 if (BSL_Data_InitView(&bcb_context->wrapped_key, as_data.len, as_data.ptr) < 0)
                 {
@@ -476,7 +488,11 @@ int BSLX_BCB_GetParams(const BSL_BundleRef_t *bundle, BSLX_BCB_t *bcb_context, c
             }
             case RFC9173_BCB_SECPARAM_AADSCOPE:
             {
-                ASSERT_PRECONDITION(is_int);
+                if (!is_int)
+                {
+                    BSL_LOG_ERR("Invalid BCB AAD scope parameter type");
+                    return BSL_ERR_PROPERTY_CHECK_FAILED;
+                }
                 uint64_t aad_scope = BSL_SecParam_GetAsUint64(param);
                 BSL_LOG_DEBUG("Param[%" PRIu64 "]: AAD_SCOPE value = %" PRIu64, param_id, aad_scope);
                 bcb_context->aad_scope = aad_scope;
@@ -499,19 +515,32 @@ int BSLX_BCB_GetParams(const BSL_BundleRef_t *bundle, BSLX_BCB_t *bcb_context, c
             }
             case BSL_SECPARAM_TYPE_KEY_ID:
             {
-                ASSERT_PRECONDITION(!is_int);
-                ASSERT_POSTCONDITION(BSL_SUCCESS == BSL_SecParam_GetAsTextstr(param, &bcb_context->key_id));
+                if (is_int || BSL_SUCCESS != BSL_SecParam_GetAsTextstr(param, &bcb_context->key_id))
+                {
+                    BSL_LOG_ERR("Invalid BCB key ID parameter type");
+                    return BSL_ERR_PROPERTY_CHECK_FAILED;
+                }
                 BSL_LOG_DEBUG("Param[%" PRIu64 "]: KEY_ID value = %s", param_id, bcb_context->key_id);
                 break;
             }
             case BSL_SECPARAM_TYPE_AUTH_TAG:
             {
                 BSL_LOG_DEBUG("Parsing auth tag");
-                BSL_SecParam_GetAsBytestr(param, &bcb_context->authtag);
+                if (!BSL_SecParam_IsBytestr(param)
+                    || BSL_SUCCESS != BSL_SecParam_GetAsBytestr(param, &bcb_context->authtag))
+                {
+                    BSL_LOG_ERR("Invalid BCB authentication tag parameter type");
+                    return BSL_ERR_PROPERTY_CHECK_FAILED;
+                }
                 break;
             }
             case BSL_SECPARAM_USE_KEY_WRAP:
             {
+                if (!is_int)
+                {
+                    BSL_LOG_ERR("Invalid BCB key-wrap parameter type");
+                    return BSL_ERR_PROPERTY_CHECK_FAILED;
+                }
                 const uint64_t arg_val = BSL_SecParam_GetAsUint64(param);
                 BSL_LOG_DEBUG("Param[%" PRIu64 "]: USE_WRAPPED_KEY value = %" PRIu64, param_id, arg_val);
                 bcb_context->keywrap = arg_val;
