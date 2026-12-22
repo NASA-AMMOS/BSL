@@ -98,6 +98,9 @@ if(BUILD_UNITTEST AND NOT BUILD_FUZZING)
 
   add_unity_test(SOURCE test_PolicyParser.c)
   target_link_libraries(test_PolicyParser PUBLIC ${LIB_ORDERED} Jansson::Jansson)
+
+  add_unity_test(SOURCE test_PolicyParserOptions.c)
+  target_link_libraries(test_PolicyParserOptions PUBLIC ${LIB_ORDERED} Jansson::Jansson)
   install(
     DIRECTORY test_PolicyParser-data
     DESTINATION ${TEST_INSTALL_PREFIX}

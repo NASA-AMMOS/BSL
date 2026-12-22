@@ -41,7 +41,7 @@ target_sources(bsl_front
                 bsl/front/SeqReader.h
                 bsl/front/SeqWriter.h
                 bsl/front/TextUtil.h
-    PRIVATE 
+    PRIVATE
         bsl/BSLConfig.c
         bsl/front/Data.c
 )
@@ -159,7 +159,7 @@ target_sources(bsl_sample_pp
     PRIVATE
         bsl/sample_pp/PolicyParser.c
         bsl/sample_pp/PolicyParserOptions.c
-        bsl/sample_pp/PolicyParserPrivate.h
+        bsl/sample_pp/PolicyParserOptions.h
         bsl/sample_pp/SamplePolicyProvider.c
 )
 set_target_properties(bsl_sample_pp
@@ -282,7 +282,7 @@ endif(BUILD_MOCK_BPA AND NOT BUILD_FUZZING)
 find_program(CLANG_FORMAT "clang-format")
 if(CLANG_FORMAT)
     # Define which files to format
-    file(GLOB_RECURSE ALL_SOURCE_FILES 
+    file(GLOB_RECURSE ALL_SOURCE_FILES
         ${CMAKE_CURRENT_SOURCE_DIR}/**/*.c
         ${CMAKE_CURRENT_SOURCE_DIR}/**/*.h
     )

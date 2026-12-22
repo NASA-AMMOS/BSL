@@ -24,8 +24,8 @@
  * @ingroup sample_pp
  * Private header with helper functions for JSON policy parsing, using Jansson internal dependency
  */
-#ifndef BSLP_POLICY_PARSER_PRIVATE_H_
-#define BSLP_POLICY_PARSER_PRIVATE_H_
+#ifndef BSLP_POLICY_PARSER_OPTIONS_H_
+#define BSLP_POLICY_PARSER_OPTIONS_H_
 
 #include "SamplePolicyProvider.h"
 
@@ -97,4 +97,4 @@ int BSLP_PolicyOptions_SC3(BSLB_VariantPtrMap_t options, const char *id_str, jso
 } // extern "C"
 #endif
 
-#endif /* BSLP_POLICY_PARSER_PRIVATE_H_ */
+#endif /* BSLP_POLICY_PARSER_OPTIONS_H_ */

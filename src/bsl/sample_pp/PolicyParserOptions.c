@@ -24,7 +24,7 @@
  * @ingroup sample_pp
  * Sample policy provider JSON parser helper functions
  */
-#include "PolicyParserPrivate.h"
+#include "PolicyParserOptions.h"
 
 #include "bsl/front/TextUtil.h"
 #include "bsl/cose_sc/CoseContext.h"
