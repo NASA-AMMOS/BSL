@@ -27,6 +27,7 @@
 
 #include <bsl/BPSecLib_Private.h>
 #include <bsl/crypto/CryptoInterface.h>
+#include <bsl/crypto/KeyLoader.h>
 #include <bsl/dynamic/PublicInterfaceImpl.h>
 #include <bsl/mock_bpa/agent.h>
 #include <bsl/mock_bpa/log.h>
@@ -35,6 +36,9 @@
 #include <openssl/rand.h>
 
 #include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
 #include <unity.h>
 
 /**
@@ -42,6 +46,50 @@
  */
 
 static BSL_LibCtx_t bsl;
+
+void test_crypto_key_loader_files(void)
+{
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS,
+                          BSL_Crypto_KeyLoader_LoadFile("fuzz_Crypto_KeyLoader_LoadJwkSet-corpus/key_set_1.json"));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS,
+                          BSL_Crypto_KeyLoader_LoadFile("fuzz_Crypto_KeyLoader_LoadCoseKeySet-corpus/keyset-1.cbor"));
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_DECODING, BSL_Crypto_KeyLoader_LoadFile("does-not-exist.json"));
+}
+
+void test_crypto_key_loader_invalid_jwk(void)
+{
+    FILE *input = tmpfile();
+    TEST_ASSERT_NOT_NULL(input);
+    const char invalid_jwk[] = "{\"not_keys\": []}";
+    TEST_ASSERT_EQUAL_size_t(1, fwrite(invalid_jwk, sizeof(invalid_jwk) - 1, 1, input));
+    rewind(input);
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadJwkSet(fileno(input)));
+    fclose(input);
+}
+
+static int failing_rand_bytes(unsigned char *buf, int len)
+{
+    (void)buf;
+    (void)len;
+    return 0;
+}
+
+void test_crypto_compare_keys_null(void)
+{
+    TEST_ASSERT_FALSE(BSL_Crypto_CompareKeys(NULL, NULL));
+}
+
+void test_crypto_generate_iv_failure(void)
+{
+    BSL_Data_t buf;
+    BSL_Data_InitBuffer(&buf, 16);
+
+    BSL_Crypto_SetRngGenerator(failing_rand_bytes);
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_GenIV(&buf));
+    BSL_Crypto_SetRngGenerator(RAND_bytes);
+
+    BSL_Data_Deinit(&buf);
+}
 
 /**
  * copied from openssl examples, used for testing for now
@@ -662,6 +710,7 @@ TEST_CASE("000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
 TEST_CASE("000102030405060708090A0B0C0D0E0F", NULL, "00")
 TEST_CASE("000102030405060708090A0B0C0D0E0F", NULL, "00112233445566")
 TEST_CASE("000102030405060708090A0B0C0D0E0F", NULL, "001122334455667788")
+TEST_CASE("000102030405060708090A0B0C0D0E0F", NULL, "00112233445566778899")
 void test_key_unwrap(const char *kek, const char *expected_cek, const char *wrapped_key)
 {
     // convert strings to bytedata
