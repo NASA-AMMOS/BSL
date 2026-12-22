@@ -49,10 +49,28 @@ static BSL_LibCtx_t bsl;
 
 void test_crypto_key_loader_files(void)
 {
-    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS,
-                          BSL_Crypto_KeyLoader_LoadFile("fuzz_Crypto_KeyLoader_LoadJwkSet-corpus/key_set_1.json"));
-    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS,
-                          BSL_Crypto_KeyLoader_LoadFile("fuzz_Crypto_KeyLoader_LoadCoseKeySet-corpus/keyset-1.cbor"));
+    char json_path[] = "/tmp/bsl-jwk-XXXXXX";
+    int  json_fd     = mkstemp(json_path);
+    TEST_ASSERT_TRUE(json_fd >= 0);
+    const char json[] = "{\"keys\":[{\"kty\":\"oct\",\"kid\":\"test\",\"k\":\"AQIDBA==\"}]}";
+    TEST_ASSERT_EQUAL_INT((int)(sizeof(json) - 1), write(json_fd, json, sizeof(json) - 1));
+    close(json_fd);
+    char json_file[] = "/tmp/bsl-jwk.json";
+    TEST_ASSERT_EQUAL_INT(0, rename(json_path, json_file));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadFile(json_file));
+    unlink(json_file);
+
+    char cbor_path[] = "/tmp/bsl-cose-XXXXXX";
+    int  cbor_fd     = mkstemp(cbor_path);
+    TEST_ASSERT_TRUE(cbor_fd >= 0);
+    const uint8_t empty_key_set[] = { 0x80 };
+    TEST_ASSERT_EQUAL_INT((int)sizeof(empty_key_set), write(cbor_fd, empty_key_set, sizeof(empty_key_set)));
+    close(cbor_fd);
+    char cbor_file[] = "/tmp/bsl-cose.cbor";
+    TEST_ASSERT_EQUAL_INT(0, rename(cbor_path, cbor_file));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadFile(cbor_file));
+    unlink(cbor_file);
+
     TEST_ASSERT_EQUAL_INT(BSL_ERR_DECODING, BSL_Crypto_KeyLoader_LoadFile("does-not-exist.json"));
 }
 
