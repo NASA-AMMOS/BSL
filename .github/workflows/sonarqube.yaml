@@ -85,13 +85,13 @@ jobs:
             --define sonar.coverageReportPaths=build/default/coverage-sonarqube.xml
       - name: SonarQube Branch Scan
               if: github.event_name == 'pull_request'
-              uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7.2.1
-              env:
-                SONAR_TOKEN: ${{secrets.SONAR_TOKEN}}
-              with:
-                args: >
-                  --define sonar.branch.name=${{ github.head_ref }}
-                  --define sonar.cfamily.compile-commands=build/default/compile_commands.json
-                  --define sonar.junit.reportsPath=build/default/testresults.xml
-                  --define sonar.python.xunit.reportPath=build/default/mock-bpa-test.xml
-                  --define sonar.coverageReportPaths=build/default/coverage-sonarqube.xml
+                uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7.2.1
+                env:
+                  SONAR_TOKEN: ${{secrets.SONAR_TOKEN}}
+                with:
+                  args: >
+                    --define sonar.branch.name=${{ github.head_ref }}
+                    --define sonar.cfamily.compile-commands=build/default/compile_commands.json
+                    --define sonar.junit.reportsPath=build/default/testresults.xml
+                    --define sonar.python.xunit.reportPath=build/default/mock-bpa-test.xml
+                    --define sonar.coverageReportPaths=build/default/coverage-sonarqube.xml
