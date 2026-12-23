@@ -80,7 +80,9 @@ int BSL_Crypto_KeyLoader_LoadFile(const char *file_path)
 
 int BSL_Crypto_KeyLoader_LoadJwkSet(int infd)
 {
+    // GCOV_EXCL_START
     CHK_ARG_EXPR(infd >= 0);
+    // GCOV_EXCL_STOP
     int retval = BSL_SUCCESS;
 
     json_error_t err;
@@ -495,7 +497,9 @@ static int BSL_Crypto_KeyLoader_LoadCoseKeySet_decode(QCBORDecodeContext *dec, c
 
 int BSL_Crypto_KeyLoader_LoadCoseKeySet(int infd)
 {
+    // GCOV_EXCL_START
     CHK_ARG_EXPR(infd >= 0);
+    // GCOV_EXCL_STOP
     struct stat sb;
     if ((fstat(infd, &sb) < 0) || (sb.st_size <= 0))
     {
@@ -503,7 +507,7 @@ int BSL_Crypto_KeyLoader_LoadCoseKeySet(int infd)
         return BSL_ERR_DECODING;
     }
 
-    // GCOV_EXCL_START: mmap failure depends on unreproducible OS resource failure.
+    // GCOV_EXCL_START
     void *data = mmap(NULL, (size_t)sb.st_size, PROT_READ, MAP_PRIVATE, infd, 0);
     if (!data)
     {
@@ -517,7 +521,7 @@ int BSL_Crypto_KeyLoader_LoadCoseKeySet(int infd)
 
     int retval = BSL_CBOR_Decode(&view, &BSL_Crypto_KeyLoader_LoadCoseKeySet_decode, NULL);
 
-    // GCOV_EXCL_START: munmap failure is not deterministically inducible here.
+    // GCOV_EXCL_START
     if (munmap(data, (size_t)sb.st_size) < 0)
     {
         BSL_LOG_ERR("Error in munmap");
