@@ -27,14 +27,21 @@
 
 #include <bsl/BPSecLib_Private.h>
 #include <bsl/crypto/CryptoInterface.h>
+
+#include <bsl/crypto/KeyParam.h>
+#include <bsl/crypto/KeyStore.h>
 #include <bsl/dynamic/PublicInterfaceImpl.h>
 #include <bsl/mock_bpa/agent.h>
+#include <bsl/mock_bpa/KeyStore.h>
 #include <bsl/mock_bpa/log.h>
 
 #include <openssl/err.h>
 #include <openssl/rand.h>
 
 #include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
 #include <unity.h>
 
 /**
@@ -42,6 +49,75 @@
  */
 
 static BSL_LibCtx_t bsl;
+
+void test_crypto_compare_keys_null(void)
+{
+    TEST_ASSERT_FALSE(BSL_Crypto_CompareKeys(NULL, NULL));
+    TEST_ASSERT_FALSE(BSL_Crypto_Compare(NULL, 0, "", 0));
+    TEST_ASSERT_FALSE(BSL_Crypto_Compare("a", 1, "ab", 2));
+}
+
+void test_crypto_signature_rejects_symmetric_key(void)
+{
+    BSL_Crypto_KeyHandle_t key;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_GetRegistryKeyName("Key1", &key));
+
+    BSL_SigCtx_t ctx;
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_FAILURE,
+                          BSL_SigCtxSign_Init(&ctx, key, BSL_CRYPTO_ECDSA_P256_SHA_256, false));
+
+    BSL_SigCtxSign_Deinit(&ctx);
+    BSL_Crypto_ReleaseKeyHandle(key);
+}
+
+void test_crypto_verify_signature_rejects_symmetric_key(void)
+{
+    BSL_Crypto_KeyHandle_t key;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_GetRegistryKeyName("Key1", &key));
+
+    BSL_SigCtx_t ctx;
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_FAILURE,
+                          BSL_SigCtxVerify_Init(&ctx, key, BSL_CRYPTO_ECDSA_P256_SHA_256));
+
+    BSL_SigCtxVerify_Deinit(&ctx);
+    BSL_Crypto_ReleaseKeyHandle(key);
+}
+
+void test_crypto_signature_rejects_unsupported_key_type(void)
+{
+    const uint8_t key_material[] = {0x01};
+    BSL_Crypto_KeyHandle_t key = NULL;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS,
+                          BSL_Crypto_LoadKey(key_material, sizeof(key_material), &key));
+    BSL_Variant_SetInt64(MockBPA_KeyStore_SetKeyParameter(key, BSL_CRYPTO_KEYPARAM_KTY), 999);
+
+    BSL_SigCtx_t ctx;
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_FAILURE,
+                          BSL_SigCtxSign_Init(&ctx, key, BSL_CRYPTO_ECDSA_P256_SHA_256, false));
+    BSL_SigCtxSign_Deinit(&ctx);
+    BSL_Crypto_ReleaseKeyHandle(key);
+}
+
+void test_crypto_verify_deinit_extended_hash_context(void)
+{
+    const uint8_t key_material[] = {0x00};
+    const uint8_t invalid_public_key[] = {0x00};
+    BSL_Crypto_KeyHandle_t key = NULL;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS,
+                          BSL_Crypto_LoadKey(key_material, sizeof(key_material), &key));
+
+    BSL_Variant_SetInt64(MockBPA_KeyStore_SetKeyParameter(key, BSL_CRYPTO_KEYPARAM_KTY),
+                         BSL_CRYPTO_KEYPARAM_TYPE_AKP);
+    BSL_Data_t public_key = BSL_DATA_INIT_VIEW(invalid_public_key, sizeof(invalid_public_key));
+    BSL_Variant_SetBytestr(MockBPA_KeyStore_SetKeyParameter(key, BSL_CRYPTO_KEYPARAM_AKP_PUB),
+                           public_key);
+
+    BSL_SigCtx_t ctx;
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS,
+                              BSL_SigCtxVerify_Init(&ctx, key, BSL_CRYPTO_MLDSA_44));
+    BSL_SigCtxVerify_Deinit(&ctx);
+    BSL_Crypto_ReleaseKeyHandle(key);
+}
 
 /**
  * copied from openssl examples, used for testing for now
@@ -430,10 +506,13 @@ void test_encrypt(const char *plaintext_in, const char *keyid)
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, res);
 
     uint8_t aad[2] = { 0x00, 0x01 };
-    res            = BSL_Cipher_AddAadBuffer(&ctx, aad, sizeof(aad));
+    BSL_SeqReader_t *aad_reader = BSL_TestUtils_FlatReader(aad, sizeof(aad));
+    TEST_ASSERT_NOT_NULL(aad_reader);
+    res = BSL_Cipher_AddAadSeq(&ctx, aad_reader);
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, res);
+    BSL_SeqReader_Destroy(aad_reader);
 
-    res = BSL_Cipher_AddSeq(&ctx, reader, writer, pt_size);
+    res = BSL_Cipher_AddSeq(&ctx, reader, writer, pt_size + 1);
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, res);
 
     BSL_Data_t tag;
@@ -662,6 +741,7 @@ TEST_CASE("000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F",
 TEST_CASE("000102030405060708090A0B0C0D0E0F", NULL, "00")
 TEST_CASE("000102030405060708090A0B0C0D0E0F", NULL, "00112233445566")
 TEST_CASE("000102030405060708090A0B0C0D0E0F", NULL, "001122334455667788")
+TEST_CASE("000102030405060708090A0B0C0D0E0F", NULL, "00112233445566778899")
 void test_key_unwrap(const char *kek, const char *expected_cek, const char *wrapped_key)
 {
     // convert strings to bytedata

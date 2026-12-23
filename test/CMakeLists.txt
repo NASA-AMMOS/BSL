@@ -81,6 +81,12 @@ if(BUILD_UNITTEST AND NOT BUILD_FUZZING)
   add_unity_test(SOURCE test_CryptoInterface.c)
   target_link_libraries(test_CryptoInterface PUBLIC ${LIB_ORDERED} OpenSSL::Crypto)
 
+  add_unity_test(SOURCE test_KeyLoader.c)
+  target_link_libraries(test_KeyLoader PUBLIC ${LIB_ORDERED} OpenSSL::Crypto)
+
+  add_unity_test(SOURCE test_KeyStore.c)
+  target_link_libraries(test_KeyStore PUBLIC ${LIB_ORDERED} OpenSSL::Crypto)
+
   add_unity_test(SOURCE test_AbsSecBlock.c)
   target_link_libraries(test_AbsSecBlock PUBLIC ${LIB_ORDERED})
 

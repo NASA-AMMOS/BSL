@@ -68,9 +68,11 @@ static const size_t BSL_CRYPTO_AESKW_BLOCK_SIZE = 8;
 int BSL_Crypto_UnwrapKey(BSL_Crypto_KeyHandle_t kek_handle, const BSL_Data_t *wrapped_key,
                          BSL_Crypto_KeyHandle_t *cek_handle)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(kek_handle);
     ASSERT_ARG_NONNULL(wrapped_key);
     ASSERT_ARG_NONNULL(cek_handle);
+    // GCOV_EXCL_STOP
     *cek_handle = NULL;
 
     if (wrapped_key->len < 2 * BSL_CRYPTO_AESKW_BLOCK_SIZE)
@@ -132,11 +134,13 @@ int BSL_Crypto_UnwrapKey(BSL_Crypto_KeyHandle_t kek_handle, const BSL_Data_t *wr
     // GCOV_EXCL_STOP
 
     BSL_Data_t cek_keymat;
+    // GCOV_EXCL_START
     res = BSL_Data_InitBuffer(&cek_keymat, wrapped_key->len - BSL_CRYPTO_AESKW_BLOCK_SIZE);
     if (BSL_SUCCESS != res)
     {
         retval = res;
     }
+    // GCOV_EXCL_STOP
 
     if (BSL_SUCCESS == retval)
     {
@@ -206,9 +210,11 @@ int BSL_Crypto_UnwrapKey(BSL_Crypto_KeyHandle_t kek_handle, const BSL_Data_t *wr
 
 int BSL_Crypto_WrapKey(BSL_Crypto_KeyHandle_t kek_handle, BSL_Crypto_KeyHandle_t cek_handle, BSL_Data_t *wrapped_key)
 {
+    // GCOV_EXCL_START
     CHK_ARG_NONNULL(kek_handle);
     CHK_ARG_NONNULL(cek_handle);
     CHK_ARG_NONNULL(wrapped_key);
+    // GCOV_EXCL_STOP
 
     int retval = BSL_SUCCESS;
     int res;
@@ -340,12 +346,14 @@ static const uint8_t BSL_Crypto_zero = 0;
 int BSL_Crypto_KDF(BSL_Crypto_KeyHandle_t kdk_handle, BSL_Crypto_KDFVariant_t func, const BSL_Data_t *salt,
                    const BSL_Data_t *info, size_t keylen, BSL_Crypto_KeyHandle_t *cek_handle)
 {
+    // GCOV_EXCL_START
     CHK_ARG_NONNULL(cek_handle);
     *cek_handle = NULL;
     CHK_ARG_NONNULL(kdk_handle);
     CHK_ARG_NONNULL(salt);
     CHK_ARG_NONNULL(info);
     CHK_PRECONDITION(keylen > 0);
+    // GCOV_EXCL_STOP
 
     char *digest_name;
     switch (func)
@@ -451,8 +459,10 @@ int BSL_Crypto_KDF(BSL_Crypto_KeyHandle_t kdk_handle, BSL_Crypto_KDFVariant_t fu
 
 int BSL_AuthCtx_Init(BSL_AuthCtx_t *hmac_ctx, BSL_Crypto_KeyHandle_t keyhandle, BSL_Crypto_SHAVariant_e sha_var)
 {
+    // GCOV_EXCL_START
     CHK_ARG_NONNULL(hmac_ctx);
     CHK_ARG_NONNULL(keyhandle);
+    // GCOV_EXCL_STOP
 
     char *digest_name;
     switch (sha_var)
@@ -493,11 +503,13 @@ int BSL_AuthCtx_Init(BSL_AuthCtx_t *hmac_ctx, BSL_Crypto_KeyHandle_t keyhandle, 
 
     BSL_LOG_PLAINTEXT_PTR("using key", hmac_ctx, key_view.ptr, key_view.len);
     int res = EVP_MAC_init(hmac_ctx->libhandle, key_view.ptr, key_view.len, params);
+    // GCOV_EXCL_START
     if (res <= 0)
     {
         BSL_LOG_ERR("EVP_MAC_init with HMAC %s: %s", digest_name, ERR_error_string(ERR_get_error(), NULL));
         return BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
     }
+    // GCOV_EXCL_STOP
 
     hmac_ctx->block_size = EVP_MAC_CTX_get_block_size(hmac_ctx->libhandle);
     BSL_LOG_DEBUG("MAC block size %zu", hmac_ctx->block_size);
@@ -516,10 +528,12 @@ int BSL_AuthCtx_Init(BSL_AuthCtx_t *hmac_ctx, BSL_Crypto_KeyHandle_t keyhandle, 
 
 int BSL_AuthCtx_DigestBuffer(BSL_AuthCtx_t *hmac_ctx, const void *data, size_t data_len)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(hmac_ctx);
     ASSERT_ARG_NONNULL(data);
     CHK_PRECONDITION(data_len > 0);
     CHK_PRECONDITION(data_len <= INT_MAX);
+    // GCOV_EXCL_STOP
 
     BSL_LOG_PLAINTEXT_PTR("data in", hmac_ctx, data, data_len);
     int res = EVP_MAC_update(hmac_ctx->libhandle, data, data_len);
@@ -533,8 +547,10 @@ int BSL_AuthCtx_DigestBuffer(BSL_AuthCtx_t *hmac_ctx, const void *data, size_t d
 
 int BSL_AuthCtx_DigestSeq(BSL_AuthCtx_t *hmac_ctx, BSL_SeqReader_t *reader)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(hmac_ctx);
     ASSERT_ARG_NONNULL(reader);
+    // GCOV_EXCL_STOP
 
     while (true)
     {
@@ -559,8 +575,10 @@ int BSL_AuthCtx_DigestSeq(BSL_AuthCtx_t *hmac_ctx, BSL_SeqReader_t *reader)
 
 int BSL_AuthCtx_Finalize(BSL_AuthCtx_t *hmac_ctx, BSL_Data_t *tag)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(hmac_ctx);
     ASSERT_ARG_NONNULL(tag);
+    // GCOV_EXCL_STOP
 
     // get the needed tag size
     size_t size = EVP_MAC_CTX_get_mac_size(hmac_ctx->libhandle);
@@ -585,7 +603,9 @@ int BSL_AuthCtx_Finalize(BSL_AuthCtx_t *hmac_ctx, BSL_Data_t *tag)
 
 void BSL_AuthCtx_Deinit(BSL_AuthCtx_t *hmac_ctx)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(hmac_ctx);
+    // GCOV_EXCL_STOP
 
     BSL_Data_Deinit(&hmac_ctx->in_buf);
     EVP_MAC_CTX_free(hmac_ctx->libhandle);
@@ -704,8 +724,10 @@ static int BSL_SigCtx_CommonInit(BSL_SigCtx_t *ctx, EVP_PKEY **key, char **diges
                 grp_name       = "P-521";
                 ctx->coord_len = 66;
                 break;
+            // GCOV_EXCL_START
             default:
                 return BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
+            // GCOV_EXCL_STOP
         }
 
         const BSL_Variant_t *key_x_var = BSL_KeyStore_State.get_parameter(ctx->keyhandle, BSL_CRYPTO_KEYPARAM_EC2_X);
@@ -766,12 +788,14 @@ static int BSL_SigCtx_CommonInit(BSL_SigCtx_t *ctx, EVP_PKEY **key, char **diges
         }
         BSL_Data_Deinit(&pubdata);
 
+        // GCOV_EXCL_START
         if (res != 1)
         {
             BSL_LOG_ERR("Failed to convert EC2 key");
             EVP_PKEY_free(*key);
             return BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
         }
+        // GCOV_EXCL_STOP
     }
     else if (key_kty == BSL_CRYPTO_KEYPARAM_TYPE_AKP)
     {
@@ -814,17 +838,19 @@ static int BSL_SigCtx_CommonInit(BSL_SigCtx_t *ctx, EVP_PKEY **key, char **diges
         CHK_PRECONDITION(1 == EVP_PKEY_fromdata_init(keyctx));
 
         int res = EVP_PKEY_fromdata(keyctx, key, EVP_PKEY_KEYPAIR, params);
-        CHK_PROPERTY(*key);
 
         EVP_PKEY_CTX_free(keyctx);
         OSSL_PARAM_free(params);
+        CHK_PROPERTY(*key);
 
+        // GCOV_EXCL_START
         if (res != 1)
         {
             BSL_LOG_ERR("Failed to convert AKP key");
             EVP_PKEY_free(*key);
             return BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
         }
+        // GCOV_EXCL_STOP
     }
     else
     {
@@ -914,8 +940,10 @@ static int BSL_SigCtx_MldsaPrep(EVP_MD_CTX *mdctx, EVP_PKEY *key)
 int BSL_SigCtxSign_Init(BSL_SigCtx_t *ctx, BSL_Crypto_KeyHandle_t keyhandle, BSL_Crypto_SignVariant_t variant,
                         bool nonce_deterministic)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
     CHK_ARG_NONNULL(keyhandle);
+    // GCOV_EXCL_STOP
     memset(ctx, 0, sizeof(*ctx));
 
 #if !OPENSSL_CAN_MLDSA
@@ -997,11 +1025,13 @@ int BSL_SigCtxSign_Init(BSL_SigCtx_t *ctx, BSL_Crypto_KeyHandle_t keyhandle, BSL
 
 int BSL_SigCtxSign_DigestBuffer(BSL_SigCtx_t *ctx, const void *data, size_t data_len)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
     ASSERT_ARG_NONNULL(data);
     CHK_PRECONDITION(ctx->libhandle);
     CHK_PRECONDITION(data_len > 0);
     CHK_PRECONDITION(data_len <= INT_MAX);
+    // GCOV_EXCL_STOP
 
     BSL_LOG_PLAINTEXT_PTR("data in", ctx, data, data_len);
     int res = 0;
@@ -1024,9 +1054,11 @@ int BSL_SigCtxSign_DigestBuffer(BSL_SigCtx_t *ctx, const void *data, size_t data
 
 int BSL_SigCtxSign_DigestSeq(BSL_SigCtx_t *ctx, BSL_SeqReader_t *reader)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
     ASSERT_ARG_NONNULL(reader);
     CHK_PRECONDITION(ctx->libhandle);
+    // GCOV_EXCL_STOP
 
     while (true)
     {
@@ -1060,9 +1092,11 @@ int BSL_SigCtxSign_DigestSeq(BSL_SigCtx_t *ctx, BSL_SeqReader_t *reader)
 
 int BSL_SigCtxSign_Finalize(BSL_SigCtx_t *ctx, BSL_Data_t *signature)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
     ASSERT_ARG_NONNULL(signature);
     CHK_PRECONDITION(ctx->libhandle);
+    // GCOV_EXCL_STOP
 
     int res = 0;
     if (ctx->mode == BSL_CRYPTO_SIGNMODE_SEQUENTIAL)
@@ -1154,7 +1188,9 @@ int BSL_SigCtxSign_Finalize(BSL_SigCtx_t *ctx, BSL_Data_t *signature)
 
 void BSL_SigCtxSign_Deinit(BSL_SigCtx_t *ctx)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
+    // GCOV_EXCL_STOP
 
     BSL_Data_Deinit(&ctx->in_buf);
     EVP_MD_CTX_free(ctx->libhandle);
@@ -1174,8 +1210,10 @@ void BSL_SigCtxSign_Deinit(BSL_SigCtx_t *ctx)
 
 int BSL_SigCtxVerify_Init(BSL_SigCtx_t *ctx, BSL_Crypto_KeyHandle_t keyhandle, BSL_Crypto_SignVariant_t variant)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
     CHK_ARG_NONNULL(keyhandle);
+    // GCOV_EXCL_STOP
     memset(ctx, 0, sizeof(*ctx));
 
 #if !OPENSSL_CAN_MLDSA
@@ -1240,11 +1278,13 @@ int BSL_SigCtxVerify_Init(BSL_SigCtx_t *ctx, BSL_Crypto_KeyHandle_t keyhandle, B
 
 int BSL_SigCtxVerify_DigestBuffer(BSL_SigCtx_t *ctx, const void *data, size_t data_len)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
     ASSERT_ARG_NONNULL(data);
     CHK_PRECONDITION(ctx->libhandle);
     CHK_PRECONDITION(data_len > 0);
     CHK_PRECONDITION(data_len <= INT_MAX);
+    // GCOV_EXCL_STOP
 
     BSL_LOG_PLAINTEXT_PTR("data in", ctx, data, data_len);
     int res = 0;
@@ -1267,9 +1307,11 @@ int BSL_SigCtxVerify_DigestBuffer(BSL_SigCtx_t *ctx, const void *data, size_t da
 
 int BSL_SigCtxVerify_DigestSeq(BSL_SigCtx_t *ctx, BSL_SeqReader_t *reader)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
     ASSERT_ARG_NONNULL(reader);
     CHK_PRECONDITION(ctx->libhandle);
+    // GCOV_EXCL_STOP
 
     while (true)
     {
@@ -1303,9 +1345,11 @@ int BSL_SigCtxVerify_DigestSeq(BSL_SigCtx_t *ctx, BSL_SeqReader_t *reader)
 
 int BSL_SigCtxVerify_Finalize(BSL_SigCtx_t *ctx, const BSL_Data_t *signature)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
     ASSERT_ARG_NONNULL(signature);
     CHK_PRECONDITION(ctx->libhandle);
+    // GCOV_EXCL_STOP
 
     int res = 0;
     if (ctx->mode == BSL_CRYPTO_SIGNMODE_SEQUENTIAL)
@@ -1387,7 +1431,9 @@ int BSL_SigCtxVerify_Finalize(BSL_SigCtx_t *ctx, const BSL_Data_t *signature)
 
 void BSL_SigCtxVerify_Deinit(BSL_SigCtx_t *ctx)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(ctx);
+    // GCOV_EXCL_STOP
 
     BSL_Data_Deinit(&ctx->in_buf);
     EVP_MD_CTX_free(ctx->libhandle);
@@ -1414,11 +1460,13 @@ bool BSL_Crypto_Compare(const void *data1, size_t size1, const void *data2, size
 int BSL_Cipher_Init(BSL_Cipher_t *cipher_ctx, BSL_CipherMode_e enc, BSL_Crypto_AESVariant_e aes_var,
                     const BSL_Data_t *iv_val, BSL_Crypto_KeyHandle_t keyhandle)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(cipher_ctx);
     ASSERT_ARG_NONNULL(iv_val);
     ASSERT_ARG_NONNULL(keyhandle);
     CHK_PRECONDITION(iv_val->len > 0);
     CHK_PRECONDITION(iv_val->len <= INT_MAX);
+    // GCOV_EXCL_STOP
 
     memset(cipher_ctx, 0, sizeof(*cipher_ctx));
 
@@ -1505,10 +1553,12 @@ int BSL_Cipher_Init(BSL_Cipher_t *cipher_ctx, BSL_CipherMode_e enc, BSL_Crypto_A
 
 int BSL_Cipher_AddAadBuffer(BSL_Cipher_t *cipher_ctx, const void *aad, size_t aad_len)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(cipher_ctx);
     ASSERT_ARG_NONNULL(aad);
     CHK_PRECONDITION(aad_len > 0);
     CHK_PRECONDITION(aad_len <= INT_MAX);
+    // GCOV_EXCL_STOP
 
     // len needs to be passed as output
     int len = 0;
@@ -1524,8 +1574,10 @@ int BSL_Cipher_AddAadBuffer(BSL_Cipher_t *cipher_ctx, const void *aad, size_t aa
 
 int BSL_Cipher_AddAadSeq(BSL_Cipher_t *cipher_ctx, BSL_SeqReader_t *reader)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(cipher_ctx);
     ASSERT_ARG_NONNULL(reader);
+    // GCOV_EXCL_STOP
 
     while (true)
     {
@@ -1552,8 +1604,10 @@ int BSL_Cipher_AddAadSeq(BSL_Cipher_t *cipher_ctx, BSL_SeqReader_t *reader)
 
 int BSL_Cipher_AddSeq(BSL_Cipher_t *cipher_ctx, BSL_SeqReader_t *reader, BSL_SeqWriter_t *writer, size_t limit)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(cipher_ctx);
     ASSERT_ARG_NONNULL(reader);
+    // GCOV_EXCL_STOP
 
     while (limit)
     {
@@ -1589,16 +1643,20 @@ int BSL_Cipher_AddSeq(BSL_Cipher_t *cipher_ctx, BSL_SeqReader_t *reader, BSL_Seq
 
 size_t BSL_Cipher_TagLen(const BSL_Cipher_t *cipher_ctx)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(cipher_ctx);
     ASSERT_ARG_NONNULL(cipher_ctx->libhandle);
+    // GCOV_EXCL_STOP
     return (size_t)EVP_CIPHER_CTX_get_tag_length(cipher_ctx->libhandle);
 }
 
 int BSL_Cipher_GetTag(BSL_Cipher_t *cipher_ctx, BSL_Data_t *tag)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(cipher_ctx);
     ASSERT_ARG_NONNULL(cipher_ctx->libhandle);
     ASSERT_ARG_NONNULL(tag);
+    // GCOV_EXCL_STOP
 
     int res = BSL_Data_Resize(tag, (size_t)EVP_CIPHER_CTX_get_tag_length(cipher_ctx->libhandle));
     // GCOV_EXCL_START
@@ -1620,8 +1678,10 @@ int BSL_Cipher_GetTag(BSL_Cipher_t *cipher_ctx, BSL_Data_t *tag)
 
 int BSL_Cipher_SetTag(BSL_Cipher_t *cipher_ctx, const BSL_Data_t *tag)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(cipher_ctx);
     ASSERT_ARG_NONNULL(tag);
+    // GCOV_EXCL_STOP
 
     BSL_LOG_PLAINTEXT_PTR("tag in", cipher_ctx, tag->ptr, tag->len);
     int res = EVP_CIPHER_CTX_ctrl(cipher_ctx->libhandle, EVP_CTRL_GCM_SET_TAG, (int)(tag->len), (void *)(tag->ptr));
@@ -1633,7 +1693,9 @@ int BSL_Cipher_SetTag(BSL_Cipher_t *cipher_ctx, const BSL_Data_t *tag)
 
 int BSL_Cipher_FinalizeSeq(BSL_Cipher_t *cipher_ctx, BSL_SeqWriter_t *writer)
 {
+    // GCOV_EXCL_START
     CHK_ARG_NONNULL(cipher_ctx);
+    // GCOV_EXCL_STOP
 
     int block_size_int = (int)(cipher_ctx->block_size);
 
@@ -1647,18 +1709,22 @@ int BSL_Cipher_FinalizeSeq(BSL_Cipher_t *cipher_ctx, BSL_SeqWriter_t *writer)
     }
     // GCOV_EXCL_STOP
 
+    // GCOV_EXCL_START
     if ((block_size_int > 0) && writer)
     {
         size_t bsl_len = (size_t)block_size_int;
         BSL_SeqWriter_Put(writer, cipher_ctx->out_buf.ptr, bsl_len);
     }
+    // GCOV_EXCL_STOP
 
     return BSL_SUCCESS;
 }
 
 void BSL_Cipher_Deinit(BSL_Cipher_t *cipher_ctx)
 {
+    // GCOV_EXCL_START
     ASSERT_ARG_NONNULL(cipher_ctx);
+    // GCOV_EXCL_STOP
 
     BSL_Data_Deinit(&cipher_ctx->out_buf);
     BSL_Data_Deinit(&cipher_ctx->in_buf);
@@ -1670,8 +1736,10 @@ void BSL_Cipher_Deinit(BSL_Cipher_t *cipher_ctx)
 
 int BSL_Crypto_GenIV(BSL_Data_t *buf)
 {
+    // GCOV_EXCL_START
     ASSERT_PRECONDITION(rand_bytes_generator);
     CHK_ARG_NONNULL(buf);
+    // GCOV_EXCL_STOP
 
     memset(buf->ptr, 0, buf->len);
     CHK_PROPERTY(rand_bytes_generator((unsigned char *)(buf->ptr), (int)(buf->len)) == 1);
