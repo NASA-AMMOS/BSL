@@ -80,18 +80,14 @@ void test_crypto_load_key_keystore_failures(void)
 
     descriptors.new_key = failing_new_key;
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(descriptors));
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED,
                           BSL_Crypto_LoadKey(secret, sizeof(secret), &key));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
 
     descriptors = MockBPA_KeyStore_Descriptors();
     descriptors.set_keymat = failing_set_keymat;
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(descriptors));
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED,
                           BSL_Crypto_LoadKey(secret, sizeof(secret), &key));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
     TEST_ASSERT_NOT_NULL(key);
     BSL_Crypto_ReleaseKeyHandle(key);
     key = NULL;

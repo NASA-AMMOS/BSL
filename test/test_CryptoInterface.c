@@ -63,10 +63,8 @@ void test_crypto_signature_rejects_symmetric_key(void)
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_GetRegistryKeyName("Key1", &key));
 
     BSL_SigCtx_t ctx;
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(BSL_ERR_FAILURE,
                           BSL_SigCtxSign_Init(&ctx, key, BSL_CRYPTO_ECDSA_P256_SHA_256, false));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
 
     BSL_SigCtxSign_Deinit(&ctx);
     BSL_Crypto_ReleaseKeyHandle(key);
@@ -78,10 +76,8 @@ void test_crypto_verify_signature_rejects_symmetric_key(void)
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_GetRegistryKeyName("Key1", &key));
 
     BSL_SigCtx_t ctx;
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(BSL_ERR_FAILURE,
                           BSL_SigCtxVerify_Init(&ctx, key, BSL_CRYPTO_ECDSA_P256_SHA_256));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
 
     BSL_SigCtxVerify_Deinit(&ctx);
     BSL_Crypto_ReleaseKeyHandle(key);
@@ -96,10 +92,8 @@ void test_crypto_signature_rejects_unsupported_key_type(void)
     BSL_Variant_SetInt64(MockBPA_KeyStore_SetKeyParameter(key, BSL_CRYPTO_KEYPARAM_KTY), 999);
 
     BSL_SigCtx_t ctx;
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(BSL_ERR_FAILURE,
                           BSL_SigCtxSign_Init(&ctx, key, BSL_CRYPTO_ECDSA_P256_SHA_256, false));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
     BSL_SigCtxSign_Deinit(&ctx);
     BSL_Crypto_ReleaseKeyHandle(key);
 }
@@ -119,10 +113,8 @@ void test_crypto_verify_deinit_extended_hash_context(void)
                            public_key);
 
     BSL_SigCtx_t ctx;
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS,
                               BSL_SigCtxVerify_Init(&ctx, key, BSL_CRYPTO_MLDSA_44));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
     BSL_SigCtxVerify_Deinit(&ctx);
     BSL_Crypto_ReleaseKeyHandle(key);
 }

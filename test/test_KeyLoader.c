@@ -65,9 +65,7 @@ static void test_load_cose_key_result(const uint8_t *data, size_t len, int expec
     TEST_ASSERT_EQUAL_size_t(1, fwrite(data, len, 1, input));
     fflush(input);
     rewind(input);
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(expected, BSL_Crypto_KeyLoader_LoadCoseKeySet(fileno(input)));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
     fclose(input);
 }
 
@@ -159,9 +157,7 @@ void test_crypto_key_loader_files(void)
 
     FILE *empty_cbor = tmpfile();
     TEST_ASSERT_NOT_NULL(empty_cbor);
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(BSL_ERR_DECODING, BSL_Crypto_KeyLoader_LoadCoseKeySet(fileno(empty_cbor)));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
     fclose(empty_cbor);
 
     char unknown_path[] = "/tmp/bsl-key-XXXXXX";
@@ -170,9 +166,7 @@ void test_crypto_key_loader_files(void)
     close(unknown_fd);
     char unknown_file[] = "/tmp/bsl-key.txt";
     TEST_ASSERT_EQUAL_INT(0, rename(unknown_path, unknown_file));
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(BSL_ERR_ARG_INVALID, BSL_Crypto_KeyLoader_LoadFile(unknown_file));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
     unlink(unknown_file);
 
     TEST_ASSERT_EQUAL_INT(BSL_ERR_DECODING, BSL_Crypto_KeyLoader_LoadFile("does-not-exist.json"));
@@ -193,9 +187,7 @@ void test_crypto_key_loader_invalid_jwk(void)
     const char malformed_jwk[] = "{\"keys\":[";
     TEST_ASSERT_EQUAL_size_t(1, fwrite(malformed_jwk, sizeof(malformed_jwk) - 1, 1, input));
     rewind(input);
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(1, BSL_Crypto_KeyLoader_LoadJwkSet(fileno(input)));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
     fclose(input);
 
     input = tmpfile();
@@ -215,9 +207,7 @@ void test_crypto_key_loader_invalid_jwk(void)
     TEST_ASSERT_EQUAL_size_t(1,
                              fwrite(invalid_key_objects, sizeof(invalid_key_objects) - 1, 1, input));
     rewind(input);
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadJwkSet(fileno(input)));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
     fclose(input);
 
     input = tmpfile();
@@ -229,9 +219,7 @@ void test_crypto_key_loader_invalid_jwk(void)
     BSL_KeyStore_Descriptors_t descriptors = MockBPA_KeyStore_Descriptors();
     descriptors.add_key = failing_add_key;
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(descriptors));
-    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
     TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadJwkSet(fileno(input)));
-    mock_bpa_LogSetLeastSeverity(LOG_ERR);
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(MockBPA_KeyStore_Descriptors()));
     fclose(input);
 }
