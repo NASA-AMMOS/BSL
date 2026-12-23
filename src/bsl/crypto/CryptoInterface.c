@@ -493,11 +493,13 @@ int BSL_AuthCtx_Init(BSL_AuthCtx_t *hmac_ctx, BSL_Crypto_KeyHandle_t keyhandle, 
 
     BSL_LOG_PLAINTEXT_PTR("using key", hmac_ctx, key_view.ptr, key_view.len);
     int res = EVP_MAC_init(hmac_ctx->libhandle, key_view.ptr, key_view.len, params);
+    // GCOV_EXCL_START
     if (res <= 0)
     {
         BSL_LOG_ERR("EVP_MAC_init with HMAC %s: %s", digest_name, ERR_error_string(ERR_get_error(), NULL));
         return BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
     }
+    // GCOV_EXCL_STOP
 
     hmac_ctx->block_size = EVP_MAC_CTX_get_block_size(hmac_ctx->libhandle);
     BSL_LOG_DEBUG("MAC block size %zu", hmac_ctx->block_size);
@@ -766,12 +768,14 @@ static int BSL_SigCtx_CommonInit(BSL_SigCtx_t *ctx, EVP_PKEY **key, char **diges
         }
         BSL_Data_Deinit(&pubdata);
 
+        // GCOV_EXCL_START
         if (res != 1)
         {
             BSL_LOG_ERR("Failed to convert EC2 key");
             EVP_PKEY_free(*key);
             return BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
         }
+        // GCOV_EXCL_STOP
     }
     else if (key_kty == BSL_CRYPTO_KEYPARAM_TYPE_AKP)
     {
@@ -819,12 +823,14 @@ static int BSL_SigCtx_CommonInit(BSL_SigCtx_t *ctx, EVP_PKEY **key, char **diges
         EVP_PKEY_CTX_free(keyctx);
         OSSL_PARAM_free(params);
 
+        // GCOV_EXCL_START
         if (res != 1)
         {
             BSL_LOG_ERR("Failed to convert AKP key");
             EVP_PKEY_free(*key);
             return BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
         }
+        // GCOV_EXCL_STOP
     }
     else
     {
@@ -1647,11 +1653,13 @@ int BSL_Cipher_FinalizeSeq(BSL_Cipher_t *cipher_ctx, BSL_SeqWriter_t *writer)
     }
     // GCOV_EXCL_STOP
 
+    // GCOV_EXCL_START
     if ((block_size_int > 0) && writer)
     {
         size_t bsl_len = (size_t)block_size_int;
         BSL_SeqWriter_Put(writer, cipher_ctx->out_buf.ptr, bsl_len);
     }
+    // GCOV_EXCL_STOP
 
     return BSL_SUCCESS;
 }

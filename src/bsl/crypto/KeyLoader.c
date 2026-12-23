@@ -408,6 +408,7 @@ static void BSL_Crypto_KeyLoader_LoadCoseKeyMap_decode(QCBORDecodeContext *dec)
                 if (BSL_SUCCESS != res)
                 {
                     BSL_LOG_ERR("Failed to set new key material");
+                    BSL_Crypto_ReleaseKeyHandle(keyhandle);
                     return;
                 }
             }
@@ -502,21 +503,25 @@ int BSL_Crypto_KeyLoader_LoadCoseKeySet(int infd)
         return BSL_ERR_DECODING;
     }
 
+    // GCOV_EXCL_START: mmap failure depends on unreproducible OS resource failure.
     void *data = mmap(NULL, (size_t)sb.st_size, PROT_READ, MAP_PRIVATE, infd, 0);
     if (!data)
     {
         BSL_LOG_ERR("Error in mmap");
         return BSL_ERR_DECODING;
     }
+    // GCOV_EXCL_STOP
 
     BSL_Data_t view;
     BSL_Data_InitView(&view, (size_t)sb.st_size, (BSL_DataPtr_t)data);
 
     int retval = BSL_CBOR_Decode(&view, &BSL_Crypto_KeyLoader_LoadCoseKeySet_decode, NULL);
 
+    // GCOV_EXCL_START: munmap failure is not deterministically inducible here.
     if (munmap(data, (size_t)sb.st_size) < 0)
     {
         BSL_LOG_ERR("Error in munmap");
     }
+    // GCOV_EXCL_STOP
     return retval;
 }

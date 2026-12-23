@@ -28,6 +28,7 @@
 #include <bsl/BPSecLib_Private.h>
 #include <bsl/crypto/CryptoInterface.h>
 #include <bsl/crypto/KeyLoader.h>
+#include <bsl/crypto/KeyStore.h>
 #include <bsl/dynamic/PublicInterfaceImpl.h>
 #include <bsl/mock_bpa/agent.h>
 #include <bsl/mock_bpa/log.h>
@@ -46,6 +47,28 @@
  */
 
 static BSL_LibCtx_t bsl;
+
+static int failing_add_key(const BSL_Data_t *keyid, BSL_Crypto_KeyHandle_t handle);
+static int failing_new_key(BSL_Crypto_KeyHandle_t *key_out);
+static int failing_set_keymat(BSL_Crypto_KeyHandle_t handle, const BSL_Data_t *data);
+
+static void test_load_cose_key_result(const uint8_t *data, size_t len, int expected)
+{
+    FILE *input = tmpfile();
+    TEST_ASSERT_NOT_NULL(input);
+    TEST_ASSERT_EQUAL_size_t(1, fwrite(data, len, 1, input));
+    fflush(input);
+    rewind(input);
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(expected, BSL_Crypto_KeyLoader_LoadCoseKeySet(fileno(input)));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+    fclose(input);
+}
+
+static void test_load_invalid_cose_key(const uint8_t *data, size_t len)
+{
+    test_load_cose_key_result(data, len, BSL_SUCCESS);
+}
 
 void test_crypto_key_loader_files(void)
 {
@@ -71,6 +94,89 @@ void test_crypto_key_loader_files(void)
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadFile(cbor_file));
     unlink(cbor_file);
 
+    FILE *invalid_cbor = tmpfile();
+    TEST_ASSERT_NOT_NULL(invalid_cbor);
+    const uint8_t invalid_label[] = {0x81, 0xa1, 0x61, 0x61, 0x01};
+    TEST_ASSERT_EQUAL_size_t(1, fwrite(invalid_label, sizeof(invalid_label), 1, invalid_cbor));
+    fflush(invalid_cbor);
+    rewind(invalid_cbor);
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadCoseKeySet(fileno(invalid_cbor)));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+    fclose(invalid_cbor);
+
+    const uint8_t invalid_kty[] = {0x81, 0xa1, 0x01, 0x61, 'x'};
+    const uint8_t invalid_kid[] = {0x81, 0xa2, 0x01, 0x04, 0x02, 0x00};
+    const uint8_t invalid_alg[] = {0x81, 0xa2, 0x01, 0x04, 0x03, 0x61, 'x'};
+    const uint8_t invalid_symmetric_k[] = {0x81, 0xa3, 0x01, 0x04, 0x02, 0x42, 'i', 'd', 0x20, 0x00};
+    const uint8_t invalid_symmetric_label[] = {0x81, 0xa3, 0x01, 0x04, 0x02, 0x42, 'i', 'd', 0x21, 0x00};
+    const uint8_t invalid_ec_crv[] = {0x81, 0xa3, 0x01, 0x02, 0x02, 0x42, 'i', 'd', 0x20, 0x00};
+    const uint8_t invalid_ec_x[] = {0x81, 0xa3, 0x01, 0x02, 0x02, 0x42, 'i', 'd', 0x21, 0x00};
+    const uint8_t invalid_ec_y[] = {0x81, 0xa3, 0x01, 0x02, 0x02, 0x42, 'i', 'd', 0x22, 0x00};
+    const uint8_t invalid_ec_d[] = {0x81, 0xa3, 0x01, 0x02, 0x02, 0x42, 'i', 'd', 0x23, 0x00};
+    const uint8_t invalid_ec_label[] = {0x81, 0xa3, 0x01, 0x02, 0x02, 0x42, 'i', 'd', 0x24, 0x00};
+    const uint8_t invalid_akp_pub[] = {0x81, 0xa3, 0x01, 0x01, 0x02, 0x42, 'i', 'd', 0x20, 0x00};
+    const uint8_t invalid_akp_priv[] = {0x81, 0xa3, 0x01, 0x01, 0x02, 0x42, 'i', 'd', 0x21, 0x00};
+    const uint8_t invalid_akp_label[] = {0x81, 0xa3, 0x01, 0x01, 0x02, 0x42, 'i', 'd', 0x22, 0x00};
+    const uint8_t missing_kid[] = {0x81, 0xa1, 0x01, 0x04};
+    const uint8_t missing_symmetric_k[] = {0x81, 0xa2, 0x01, 0x04, 0x02, 0x42, 'i', 'd'};
+    const uint8_t missing_ec_coordinates[] = {0x81, 0xa3, 0x01, 0x02, 0x02, 0x42, 'i', 'd', 0x20, 0x01};
+    const uint8_t missing_akp_parameters[] = {0x81, 0xa2, 0x01, 0x01, 0x02, 0x42, 'i', 'd'};
+    const uint8_t valid_symmetric_key[] = {0x81, 0xa3, 0x01, 0x04, 0x02, 0x42, 'i', 'd', 0x20, 0x41, 'k'};
+    const uint8_t invalid_key_object[] = {0x81, 0x01};
+
+    test_load_invalid_cose_key(invalid_kty, sizeof(invalid_kty));
+    test_load_invalid_cose_key(invalid_kid, sizeof(invalid_kid));
+    test_load_invalid_cose_key(invalid_alg, sizeof(invalid_alg));
+    test_load_invalid_cose_key(invalid_symmetric_k, sizeof(invalid_symmetric_k));
+    test_load_invalid_cose_key(invalid_symmetric_label, sizeof(invalid_symmetric_label));
+    test_load_invalid_cose_key(invalid_ec_crv, sizeof(invalid_ec_crv));
+    test_load_invalid_cose_key(invalid_ec_x, sizeof(invalid_ec_x));
+    test_load_invalid_cose_key(invalid_ec_y, sizeof(invalid_ec_y));
+    test_load_invalid_cose_key(invalid_ec_d, sizeof(invalid_ec_d));
+    test_load_invalid_cose_key(invalid_ec_label, sizeof(invalid_ec_label));
+    test_load_invalid_cose_key(invalid_akp_pub, sizeof(invalid_akp_pub));
+    test_load_invalid_cose_key(invalid_akp_priv, sizeof(invalid_akp_priv));
+    test_load_invalid_cose_key(invalid_akp_label, sizeof(invalid_akp_label));
+    test_load_invalid_cose_key(missing_kid, sizeof(missing_kid));
+    test_load_invalid_cose_key(missing_symmetric_k, sizeof(missing_symmetric_k));
+    test_load_invalid_cose_key(missing_ec_coordinates, sizeof(missing_ec_coordinates));
+    test_load_invalid_cose_key(missing_akp_parameters, sizeof(missing_akp_parameters));
+    test_load_invalid_cose_key(valid_symmetric_key, sizeof(valid_symmetric_key));
+    test_load_cose_key_result(invalid_key_object, sizeof(invalid_key_object), BSL_ERR_DECODING);
+
+    BSL_KeyStore_Descriptors_t descriptors = MockBPA_KeyStore_Descriptors();
+    descriptors.new_key = failing_new_key;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(descriptors));
+    test_load_invalid_cose_key(valid_symmetric_key, sizeof(valid_symmetric_key));
+    descriptors = MockBPA_KeyStore_Descriptors();
+    descriptors.set_keymat = failing_set_keymat;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(descriptors));
+    test_load_invalid_cose_key(valid_symmetric_key, sizeof(valid_symmetric_key));
+    descriptors = MockBPA_KeyStore_Descriptors();
+    descriptors.add_key = failing_add_key;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(descriptors));
+    test_load_invalid_cose_key(valid_symmetric_key, sizeof(valid_symmetric_key));
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(MockBPA_KeyStore_Descriptors()));
+
+    FILE *empty_cbor = tmpfile();
+    TEST_ASSERT_NOT_NULL(empty_cbor);
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_DECODING, BSL_Crypto_KeyLoader_LoadCoseKeySet(fileno(empty_cbor)));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+    fclose(empty_cbor);
+
+    char unknown_path[] = "/tmp/bsl-key-XXXXXX";
+    int  unknown_fd   = mkstemp(unknown_path);
+    TEST_ASSERT_TRUE(unknown_fd >= 0);
+    close(unknown_fd);
+    char unknown_file[] = "/tmp/bsl-key.txt";
+    TEST_ASSERT_EQUAL_INT(0, rename(unknown_path, unknown_file));
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_ARG_INVALID, BSL_Crypto_KeyLoader_LoadFile(unknown_file));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+    unlink(unknown_file);
+
     TEST_ASSERT_EQUAL_INT(BSL_ERR_DECODING, BSL_Crypto_KeyLoader_LoadFile("does-not-exist.json"));
 }
 
@@ -83,6 +189,52 @@ void test_crypto_key_loader_invalid_jwk(void)
     rewind(input);
     TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadJwkSet(fileno(input)));
     fclose(input);
+
+    input = tmpfile();
+    TEST_ASSERT_NOT_NULL(input);
+    const char malformed_jwk[] = "{\"keys\":[";
+    TEST_ASSERT_EQUAL_size_t(1, fwrite(malformed_jwk, sizeof(malformed_jwk) - 1, 1, input));
+    rewind(input);
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(1, BSL_Crypto_KeyLoader_LoadJwkSet(fileno(input)));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+    fclose(input);
+
+    input = tmpfile();
+    TEST_ASSERT_NOT_NULL(input);
+    const char non_object_key[] = "{\"keys\":[null]}";
+    TEST_ASSERT_EQUAL_size_t(1, fwrite(non_object_key, sizeof(non_object_key) - 1, 1, input));
+    rewind(input);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadJwkSet(fileno(input)));
+    fclose(input);
+
+    input = tmpfile();
+    TEST_ASSERT_NOT_NULL(input);
+    const char invalid_key_objects[] =
+        "{\"keys\":[{}, {\"kty\":\"RSA\"}, {\"kty\":\"oct\"}, "
+        "{\"kty\":\"oct\",\"kid\":\"id\"}]}";
+    TEST_ASSERT_EQUAL_size_t(1,
+                             fwrite(invalid_key_objects, sizeof(invalid_key_objects) - 1, 1, input));
+    rewind(input);
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadJwkSet(fileno(input)));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+    fclose(input);
+
+    input = tmpfile();
+    TEST_ASSERT_NOT_NULL(input);
+    const char rejected_key[] = "{\"keys\":[{\"kty\":\"oct\",\"kid\":\"rejected\","
+                                "\"k\":\"AQIDBA==\"}]}";
+    TEST_ASSERT_EQUAL_size_t(1, fwrite(rejected_key, sizeof(rejected_key) - 1, 1, input));
+    rewind(input);
+    BSL_KeyStore_Descriptors_t descriptors = MockBPA_KeyStore_Descriptors();
+    descriptors.add_key = failing_add_key;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(descriptors));
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_KeyLoader_LoadJwkSet(fileno(input)));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(MockBPA_KeyStore_Descriptors()));
+    fclose(input);
 }
 
 static int failing_rand_bytes(unsigned char *buf, int len)
@@ -92,9 +244,61 @@ static int failing_rand_bytes(unsigned char *buf, int len)
     return 0;
 }
 
+static int failing_add_key(const BSL_Data_t *keyid, BSL_Crypto_KeyHandle_t handle)
+{
+    (void)keyid;
+    (void)handle;
+    return -1;
+}
+
+static int failing_new_key(BSL_Crypto_KeyHandle_t *key_out)
+{
+    (void)key_out;
+    return -1;
+}
+
+static int failing_set_keymat(BSL_Crypto_KeyHandle_t handle, const BSL_Data_t *data)
+{
+    (void)handle;
+    (void)data;
+    return -1;
+}
+
 void test_crypto_compare_keys_null(void)
 {
     TEST_ASSERT_FALSE(BSL_Crypto_CompareKeys(NULL, NULL));
+    TEST_ASSERT_FALSE(BSL_Crypto_Compare(NULL, 0, "", 0));
+    TEST_ASSERT_FALSE(BSL_Crypto_Compare("a", 1, "ab", 2));
+}
+
+void test_crypto_signature_rejects_symmetric_key(void)
+{
+    BSL_Crypto_KeyHandle_t key;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_GetRegistryKeyName("Key1", &key));
+
+    BSL_SigCtx_t ctx;
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_FAILURE,
+                          BSL_SigCtxSign_Init(&ctx, key, BSL_CRYPTO_ECDSA_P256_SHA_256, false));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+
+    BSL_SigCtxSign_Deinit(&ctx);
+    BSL_Crypto_ReleaseKeyHandle(key);
+}
+
+void test_crypto_verify_signature_rejects_symmetric_key(void)
+{
+    BSL_Crypto_KeyHandle_t key;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_GetRegistryKeyName("Key1", &key));
+
+    BSL_SigCtx_t ctx;
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_FAILURE,
+                          BSL_SigCtxVerify_Init(&ctx, key, BSL_CRYPTO_ECDSA_P256_SHA_256));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+
+    BSL_SigCtxVerify_Deinit(&ctx);
+    BSL_Crypto_ReleaseKeyHandle(key);
 }
 
 void test_crypto_generate_iv_failure(void)
@@ -104,9 +308,39 @@ void test_crypto_generate_iv_failure(void)
 
     BSL_Crypto_SetRngGenerator(failing_rand_bytes);
     TEST_ASSERT_NOT_EQUAL_INT(BSL_SUCCESS, BSL_Crypto_GenIV(&buf));
+    BSL_Crypto_KeyHandle_t generated_key = NULL;
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_FAILURE, BSL_Crypto_GenKey(16, &generated_key));
+    TEST_ASSERT_NULL(generated_key);
     BSL_Crypto_SetRngGenerator(RAND_bytes);
 
     BSL_Data_Deinit(&buf);
+}
+
+void test_crypto_load_key_keystore_failures(void)
+{
+    const uint8_t secret[] = {0x01, 0x02, 0x03, 0x04};
+    BSL_Crypto_KeyHandle_t key = NULL;
+    BSL_KeyStore_Descriptors_t descriptors = MockBPA_KeyStore_Descriptors();
+
+    descriptors.new_key = failing_new_key;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(descriptors));
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED,
+                          BSL_Crypto_LoadKey(secret, sizeof(secret), &key));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+
+    descriptors = MockBPA_KeyStore_Descriptors();
+    descriptors.set_keymat = failing_set_keymat;
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(descriptors));
+    mock_bpa_LogSetLeastSeverity(LOG_CRIT);
+    TEST_ASSERT_EQUAL_INT(BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED,
+                          BSL_Crypto_LoadKey(secret, sizeof(secret), &key));
+    mock_bpa_LogSetLeastSeverity(LOG_ERR);
+    TEST_ASSERT_NOT_NULL(key);
+    BSL_Crypto_ReleaseKeyHandle(key);
+    key = NULL;
+
+    TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, BSL_KeyStore_Init(MockBPA_KeyStore_Descriptors()));
 }
 
 /**
@@ -496,10 +730,13 @@ void test_encrypt(const char *plaintext_in, const char *keyid)
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, res);
 
     uint8_t aad[2] = { 0x00, 0x01 };
-    res            = BSL_Cipher_AddAadBuffer(&ctx, aad, sizeof(aad));
+    BSL_SeqReader_t *aad_reader = BSL_TestUtils_FlatReader(aad, sizeof(aad));
+    TEST_ASSERT_NOT_NULL(aad_reader);
+    res = BSL_Cipher_AddAadSeq(&ctx, aad_reader);
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, res);
+    BSL_SeqReader_Destroy(aad_reader);
 
-    res = BSL_Cipher_AddSeq(&ctx, reader, writer, pt_size);
+    res = BSL_Cipher_AddSeq(&ctx, reader, writer, pt_size + 1);
     TEST_ASSERT_EQUAL_INT(BSL_SUCCESS, res);
 
     BSL_Data_t tag;
