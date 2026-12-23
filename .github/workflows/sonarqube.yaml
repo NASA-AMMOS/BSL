@@ -92,7 +92,7 @@ jobs:
           SONAR_TOKEN: ${{secrets.SONAR_TOKEN}}
         with:
           args: >
-            --define sonar.branch.name=branch-coverage-pr-${{ github.event.pull_request.number }}
+            --define sonar.branch.name=support/coverage-pr-${{ github.event.pull_request.number }}
             --define sonar.cfamily.compile-commands=build/default/compile_commands.json
             --define sonar.junit.reportsPath=build/default/testresults.xml
             --define sonar.python.xunit.reportPath=build/default/mock-bpa-test.xml
