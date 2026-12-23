@@ -132,11 +132,13 @@ int BSL_Crypto_UnwrapKey(BSL_Crypto_KeyHandle_t kek_handle, const BSL_Data_t *wr
     // GCOV_EXCL_STOP
 
     BSL_Data_t cek_keymat;
+    // GCOV_EXCL_START
     res = BSL_Data_InitBuffer(&cek_keymat, wrapped_key->len - BSL_CRYPTO_AESKW_BLOCK_SIZE);
     if (BSL_SUCCESS != res)
     {
         retval = res;
     }
+    // GCOV_EXCL_STOP
 
     if (BSL_SUCCESS == retval)
     {
@@ -706,8 +708,10 @@ static int BSL_SigCtx_CommonInit(BSL_SigCtx_t *ctx, EVP_PKEY **key, char **diges
                 grp_name       = "P-521";
                 ctx->coord_len = 66;
                 break;
+            // GCOV_EXCL_START
             default:
                 return BSL_ERR_SECURITY_CONTEXT_CRYPTO_FAILED;
+            // GCOV_EXCL_STOP
         }
 
         const BSL_Variant_t *key_x_var = BSL_KeyStore_State.get_parameter(ctx->keyhandle, BSL_CRYPTO_KEYPARAM_EC2_X);
@@ -818,10 +822,10 @@ static int BSL_SigCtx_CommonInit(BSL_SigCtx_t *ctx, EVP_PKEY **key, char **diges
         CHK_PRECONDITION(1 == EVP_PKEY_fromdata_init(keyctx));
 
         int res = EVP_PKEY_fromdata(keyctx, key, EVP_PKEY_KEYPAIR, params);
-        CHK_PROPERTY(*key);
 
         EVP_PKEY_CTX_free(keyctx);
         OSSL_PARAM_free(params);
+        CHK_PROPERTY(*key);
 
         // GCOV_EXCL_START
         if (res != 1)
