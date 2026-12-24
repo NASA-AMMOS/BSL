@@ -67,7 +67,7 @@ typedef struct
  *
  * A policy predicate represents a way to match whether a rule applies to a bundle.
  *
- * @param[in] self This predicate
+ * @param[in] self This predicate; must not be NULL
  * @param[in] location The ::BSL_PolicyLocation_e location in the BPA
  * @param[in] src_eid_pattern c string pattern for SOURCE matching
  * @param[in] secsrc_eid_pattern c string pattern for SECURITY SOURCE matching
@@ -80,17 +80,17 @@ int BSLP_PolicyPredicate_InitFrom(BSLP_PolicyPredicate_t *self, BSL_PolicyLocati
                                   const char *dst_eid_pattern);
 
 /** Initialize policy predicate and associated host eid pattern structures
- * @param self policy predicate
+ * @param self policy predicate; must not be NULL
  */
 void BSLP_PolicyPredicate_Init(BSLP_PolicyPredicate_t *self);
 
 /** Deinitialize policy predicate and associated host eid pattern structures
- * @param self policy predicate
+ * @param self policy predicate; must not be NULL
  */
 void BSLP_PolicyPredicate_Deinit(BSLP_PolicyPredicate_t *self);
 
 /** Move policy predicate data
- * @param self The policy rule to move into.
+ * @param self The policy rule to move into; must not be NULL.
  * @param src The rule to move from.
  */
 void BSLP_PolicyPredicate_Move(BSLP_PolicyPredicate_t *self, BSLP_PolicyPredicate_t *src);
@@ -103,7 +103,7 @@ void BSLP_PolicyPredicate_Move(BSLP_PolicyPredicate_t *self, BSLP_PolicyPredicat
 /**
  * @brief Returns true if the given predicate matches the arguments
  *
- * @param[in] self This predicate
+ * @param[in] self This predicate; must not be NULL
  * @param[in] location Location in the BPA
  * @param[in] src_eid Source EID
  * @param[in] dst_eid Destination EID
@@ -149,7 +149,7 @@ typedef struct BSLP_PolicyRule_s
 /**
  * @brief Initialize this policy rule from parameters
  *
- * @param[in,out] self This policy rule
+ * @param[in,out] self This policy rule; must not be NULL
  * @param[in] rule_id The user ID number for this rule.
  * @param[in] desc Description of this rule (C-string, may be NULL)
  * @param[in] context_id Security context ID
@@ -167,25 +167,25 @@ int BSLP_PolicyRule_InitFrom(BSLP_PolicyRule_t *self, int64_t rule_id, const cha
 /**
  * @brief Set correlation ID of a policy rule
  *
- * @param[in,out] self This policy rule
+ * @param[in,out] self This policy rule; must not be NULL
  * @param[in] correlation_id correlation ID to associate with this rule
  */
 int BSLP_PolicyRule_SetCorrelation(BSLP_PolicyRule_t *self, uint64_t correlation_id);
 
 /** Initialize policy rule
- * @param self policy rule
+ * @param self policy rule; must not be NULL
  */
 void BSLP_PolicyRule_Init(BSLP_PolicyRule_t *self);
 
 /**
  * @brief De-initialize, release any resources, and zero this struct.
  *
- * @param[in] self This rule
+ * @param[in] self This rule; must not be NULL
  */
 void BSLP_PolicyRule_Deinit(BSLP_PolicyRule_t *self);
 
 /** Move policy rule data
- * @param self The policy rule to move into.
+ * @param self The policy rule to move into; must not be NULL.
  * @param src The rule to move from.
  */
 void BSLP_PolicyRule_Move(BSLP_PolicyRule_t *self, BSLP_PolicyRule_t *src);
@@ -198,7 +198,7 @@ void BSLP_PolicyRule_Move(BSLP_PolicyRule_t *self, BSLP_PolicyRule_t *src);
 /**
  * @brief Include a BPSec option on this rule.
  *
- * @param[in] self This rule
+ * @param[in] self This rule; must not be NULL
  * @param opt_id The unique option ID.
  * @return Pointer to the Parameter to copy or move into.
  */
@@ -218,7 +218,7 @@ typedef struct BSLP_PolicyProvider_s BSLP_PolicyProvider_t;
 BSLP_PolicyProvider_t *BSLP_PolicyProvider_New(uint64_t pp_id);
 
 /** Add rule and corresponding predicate to policy provider
- * @param[in] self policy provider
+ * @param[in] self policy provider; must not be NULL
  * @param[in] rule policy rule to add and move from.
  * @param[in] predicate predicate to be associated with policy rule to move from.
  */
@@ -227,7 +227,7 @@ int BSLP_PolicyProvider_AddRule(BSLP_PolicyProvider_t *self, BSLP_PolicyRule_t *
 
 /** Get the number of rules in a provider state.
  *
- * @param[in] self policy provider
+ * @param[in] self policy provider; must not be NULL
  * @return The number of rules present.
  * @since v2.0.0
  */
@@ -235,7 +235,7 @@ size_t BSLP_PolicyProvider_RuleCount(BSLP_PolicyProvider_t *self);
 
 /** Find a policy rule by its rule ID
  *
- * @param[in] self policy provider
+ * @param[in] self policy provider; must not be NULL
  * @param[in] rule_id rule ID of rule to find.
  * @return Pointer to the rule (const, owned by provider), or NULL if not found.
  */
@@ -243,7 +243,7 @@ const BSLP_PolicyRule_t *BSLP_PolicyProvider_GetRuleById(BSLP_PolicyProvider_t *
 
 /** Remove a policy rule by its rule ID
  *
- * @param[in] self policy provider
+ * @param[in] self policy provider; must not be NULL
  * @param[in] rule_id rule ID of rule to remove.
  * @return BSL_SUCCESS on successful removal, else fail
  */
@@ -251,13 +251,13 @@ int BSLP_PolicyProvider_RemoveRuleById(BSLP_PolicyProvider_t *self, int64_t rule
 
 /** Remove all policy rules from a provider.
  *
- * @param[in] self policy provider
+ * @param[in] self policy provider; must not be NULL
  */
 void BSLP_PolicyProvider_ClearRules(BSLP_PolicyProvider_t *self);
 
 /** Replace a policy rule and its associated predicate by rule ID.
  *
- * @param[in] self policy provider
+ * @param[in] self policy provider; must not be NULL
  * @param[in] rule_id rule ID of rule to replace
  * @param[in,out] rule updated policy rule
  * @param[in,out] predicate optional updated predicate. If NULL, original predicate will remain
@@ -268,7 +268,7 @@ int BSLP_PolicyProvider_ReplaceRuleById(BSLP_PolicyProvider_t *self, int64_t rul
 
 /** Set the action to perform when no rules match a bundle.
  *
- * @param[in] self The policy storage to set.
+ * @param[in] self The policy storage to set; must not be NULL.
  * @param loc The location for the action.
  * @param action The fall-back action.
  */
@@ -277,12 +277,12 @@ void BSLP_PolicyProvider_SetNoRuleAction(BSLP_PolicyProvider_t *self, BSL_Policy
 
 /** Deinitialize policy provider data
  * References to this data will become invalid
- * @param self policy provider data to de-initialize
+ * @param self policy provider data to de-initialize; must not be NULL
  */
 void BSLP_PolicyProvider_Destroy(BSLP_PolicyProvider_t *self);
 
 /**  Evaluate policy rule as security operation
- * @param self policy rule
+ * @param self policy rule; must not be NULL
  * @param predicate associated predicate
  * @param sec_oper security operation
  * @param bundle bundle reference
