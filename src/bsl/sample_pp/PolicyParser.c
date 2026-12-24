@@ -25,6 +25,7 @@
  * Implementation of the JSON parser for this policy.
  */
 #include "PolicyParser.h"
+
 #include "PolicyParserOptions.h"
 
 #include "bsl/cose_sc/CoseContext.h"
