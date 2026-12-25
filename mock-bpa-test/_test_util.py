@@ -20,13 +20,20 @@
 # subcontract 1700763.
 #
 import contextlib
+import io
 import json
 import logging
 import tempfile
 from collections.abc import Generator
 from dataclasses import dataclass
 from enum import IntEnum, unique
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+import cbor2
+from cbor_diag import diag2cbor
+
+if TYPE_CHECKING:
+    from test_bpa import TestAgent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -85,12 +92,18 @@ class _TestCase:
 
 @contextlib.contextmanager
 def sc_config_modifier(
-    orig: str, modify: Optional[dict[str, Any]] = None, role: Optional[str] = None
+    orig: str,
+    modify: Optional[dict[str, Any]] = None,
+    role: Optional[str] = None,
+    action_on_fail: Optional[str] = None,
 ) -> Generator[str, None, None]:
     """A context for modifying baseline configurations
 
     :param orig: The original file path, relative to this directory.
-    :param modify: Updates to the context parameters, either modifying or adding.
+    :param modify: Updates to the context parameters of the first rule, either
+        modifying or adding.
+    :param role: Replacement security role of the first rule.
+    :param action_on_fail: Replacement failure action of every rule.
     :return: A generator for temporary files which exist for the duration
         of this context.
     """
@@ -99,6 +112,10 @@ def sc_config_modifier(
             poldata = json.load(infile)
 
         rule = poldata["policyrule_set"][0]["policyrule"]
+
+        if action_on_fail:
+            for item in poldata["policyrule_set"]:
+                item["policyrule"]["policy_action_on_fail"] = action_on_fail
 
         if role:
             rule["filter"]["role"] = role
@@ -124,3 +141,37 @@ def sc_config_modifier(
         json.dump(poldata, polfile)
         polfile.flush()
         yield polfile.name
+
+
+def _security_blocks(bundle_data: bytes, block_type: int) -> list[list]:
+    """Decode a bundle and return each security block of one type as
+    [block number, targets, security source]."""
+    blocks = cbor2.loads(bundle_data)
+    found = []
+    for blk in blocks[1:]:
+        if blk[0] != block_type:
+            continue
+        dec = cbor2.CBORDecoder(io.BytesIO(blk[4]))
+        targets = dec.decode()
+        _ctx_id = dec.decode()
+        _flags = dec.decode()
+        source = dec.decode()
+        found.append([blk[1], targets, source])
+    return found
+
+
+def _payload_btsd(bundle_data: bytes) -> bytes:
+    """Decode a bundle and return the payload block-type-specific data."""
+    for blk in cbor2.loads(bundle_data)[1:]:
+        if blk[0] == 1:
+            return blk[4]
+    raise ValueError("no payload block")
+
+
+def _run_through_clout(agent: "TestAgent", testcase: _TestCase) -> bytes:
+    """Send a bundle from the convergence layer and return the bundle
+    forwarded back to the convergence layer."""
+    agent._start(testcase)
+    assert agent._ul_sock is not None
+    agent._ul_sock.send(diag2cbor(testcase.input_data))
+    return agent._wait_for(agent._ul_sock)

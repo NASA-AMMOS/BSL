@@ -21,14 +21,20 @@
 #
 """Test Cases utilizing JSON policy definitions with the default contexts"""
 
-import io
 import logging
 import os
 
-import cbor2
 from cbor_diag import diag2cbor
 
-from _test_util import BundleDestLoc, DataFormat, _TestCase, sc_config_modifier
+from _test_util import (
+    BundleDestLoc,
+    DataFormat,
+    _payload_btsd,
+    _run_through_clout,
+    _security_blocks,
+    _TestCase,
+    sc_config_modifier,
+)
 from test_bpa import TestAgent
 
 OWNPATH = os.path.dirname(os.path.abspath(__file__))
@@ -85,40 +91,6 @@ EXAMPLE_EMPTY_PAYLOAD_WITH_BCB = """\
 ]
 """
 """ Bundle with BCB over target #1 """
-
-
-def _security_blocks(bundle_data: bytes, block_type: int) -> list[list]:
-    """Decode a bundle and return each security block of one type as
-    [block number, targets, security source]."""
-    blocks = cbor2.loads(bundle_data)
-    found = []
-    for blk in blocks[1:]:
-        if blk[0] != block_type:
-            continue
-        dec = cbor2.CBORDecoder(io.BytesIO(blk[4]))
-        targets = dec.decode()
-        _ctx_id = dec.decode()
-        _flags = dec.decode()
-        source = dec.decode()
-        found.append([blk[1], targets, source])
-    return found
-
-
-def _payload_btsd(bundle_data: bytes) -> bytes:
-    """Decode a bundle and return the payload block-type-specific data."""
-    for blk in cbor2.loads(bundle_data)[1:]:
-        if blk[0] == 1:
-            return blk[4]
-    raise ValueError("no payload block")
-
-
-def _run_through_clout(agent: TestAgent, testcase: _TestCase) -> bytes:
-    """Send a bundle from the convergence layer and return the bundle
-    forwarded back to the convergence layer."""
-    agent._start(testcase)
-    assert agent._ul_sock is not None
-    agent._ul_sock.send(diag2cbor(testcase.input_data))
-    return agent._wait_for(agent._ul_sock)
 
 
 class TestBibHmacSha(TestAgent):
@@ -382,6 +354,49 @@ class TestBibHmacSha(TestAgent):
         self.assertEqual(1, len(bibs))
         self.assertEqual([1], bibs[0][1])
         self.assertEqual([2, [3, 0]], bibs[0][2])
+
+    def test_exampleA_1_accept_failure_skips_source(self):
+        """When the acceptor fails and the policy action is to do nothing, the
+        source at the same location is not executed. The bundle is forwarded
+        with its original BIB and without any new one."""
+        with sc_config_modifier(
+            os.path.join(OWNPATH, "data/default-scs/policy-exA.1-resign.json"),
+            modify={"key_name": "ExampleA.2"},
+            action_on_fail="nothing",
+        ) as policy_config:
+            self._single_test(
+                _TestCase(
+                    input_data=EXAMPLE_A_1_WITH_BIB,
+                    expected_output=EXAMPLE_A_1_WITH_BIB,
+                    sec_src_eid="ipn:3.0",
+                    policy_config=policy_config,
+                    bundle_dest_loc=BundleDestLoc.CLIN,
+                    key_set="data/default-scs/keyset-1.json",
+                    input_data_format=DataFormat.CBORDIAG,
+                    expected_output_format=DataFormat.CBORDIAG,
+                )
+            )
+
+    def test_exampleA_1_accept_failure_deletes_bundle(self):
+        """When the acceptor fails and the policy action is to delete the
+        bundle, nothing is forwarded and the source at the same location is
+        still pending when the policy is finalized."""
+        with sc_config_modifier(
+            os.path.join(OWNPATH, "data/default-scs/policy-exA.1-resign.json"),
+            modify={"key_name": "ExampleA.2"},
+        ) as policy_config:
+            self._single_test(
+                _TestCase(
+                    input_data=EXAMPLE_A_1_WITH_BIB,
+                    expected_output=r".*PP FINALIZE: Sec Oper from action 0 at index 1: STILL PENDING",
+                    sec_src_eid="ipn:3.0",
+                    policy_config=policy_config,
+                    bundle_dest_loc=BundleDestLoc.CLIN,
+                    key_set="data/default-scs/keyset-1.json",
+                    input_data_format=DataFormat.CBORDIAG,
+                    expected_output_format=DataFormat.ERR,
+                )
+            )
 
 
 class TestBcbAesGcm(TestAgent):
@@ -669,3 +684,46 @@ class TestBcbAesGcm(TestAgent):
         # payload is ciphertext again, not the plaintext
         plaintext = _payload_btsd(diag2cbor(EXAMPLE_A_NO_SEC))
         self.assertNotEqual(plaintext, _payload_btsd(rx_data))
+
+    def test_exampleA_2_accept_failure_skips_source(self):
+        """When the acceptor fails and the policy action is to do nothing, the
+        source at the same location is not executed. The bundle is forwarded
+        with its original BCB and without any new one."""
+        with sc_config_modifier(
+            os.path.join(OWNPATH, "data/default-scs/policy-exA.2-reencrypt.json"),
+            modify={"key_name": "ExampleA.1"},
+            action_on_fail="nothing",
+        ) as policy_config:
+            self._single_test(
+                _TestCase(
+                    input_data=EXAMPLE_A_2_WITH_BCB,
+                    expected_output=EXAMPLE_A_2_WITH_BCB,
+                    sec_src_eid="ipn:3.0",
+                    policy_config=policy_config,
+                    bundle_dest_loc=BundleDestLoc.CLIN,
+                    key_set="data/default-scs/keyset-1.json",
+                    input_data_format=DataFormat.CBORDIAG,
+                    expected_output_format=DataFormat.CBORDIAG,
+                )
+            )
+
+    def test_exampleA_2_accept_failure_deletes_bundle(self):
+        """When the acceptor fails and the policy action is to delete the
+        bundle, nothing is forwarded and the source at the same location is
+        still pending when the policy is finalized."""
+        with sc_config_modifier(
+            os.path.join(OWNPATH, "data/default-scs/policy-exA.2-reencrypt.json"),
+            modify={"key_name": "ExampleA.1"},
+        ) as policy_config:
+            self._single_test(
+                _TestCase(
+                    input_data=EXAMPLE_A_2_WITH_BCB,
+                    expected_output=r".*PP FINALIZE: Sec Oper from action 0 at index 1: STILL PENDING",
+                    sec_src_eid="ipn:3.0",
+                    policy_config=policy_config,
+                    bundle_dest_loc=BundleDestLoc.CLIN,
+                    key_set="data/default-scs/keyset-1.json",
+                    input_data_format=DataFormat.CBORDIAG,
+                    expected_output_format=DataFormat.ERR,
+                )
+            )

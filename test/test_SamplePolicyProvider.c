@@ -276,3 +276,219 @@ void test_SamplePolicyProvider_WildcardPolicyRuleVerifiesBIB(void)
     BSLP_PolicyRule_Deinit(&rule);
     BSLP_PolicyPredicate_Deinit(&predicate);
 }
+
+/// Role and service of one rule used to construct a policy for ordering tests
+typedef struct
+{
+    BSL_SecRole_e      role;
+    BSL_SecBlockType_e service;
+    uint64_t           target_type;
+} OrderingRule_t;
+
+/** Query a policy having all of the rules at the same location.
+ * The rules are evaluated in the order given.
+ */
+static int QueryOrderingRules(const OrderingRule_t *rules, size_t count, BSL_SecurityActionSet_t *action_set)
+{
+    BSLP_PolicyProvider_t *provider = BSLP_PolicyProvider_New(1);
+    for (size_t i = 0; i < count; i++)
+    {
+        const int64_t context_id = (rules[i].service == BSL_SECBLOCKTYPE_BIB) ? 1 : 2;
+
+        BSLP_PolicyRule_t rule;
+        BSLP_PolicyRule_InitFrom(&rule, (int64_t)i + 1, "ordering rule", context_id, rules[i].role, rules[i].service,
+                                 rules[i].target_type, BSL_POLICYACTION_NOTHING);
+        BSLP_PolicyPredicate_t predicate;
+        BSLP_PolicyPredicate_InitFrom(&predicate, BSL_POLICYLOCATION_CLOUT, "*:**", "*:**", "*:**");
+        TEST_ASSERT_EQUAL(BSL_SUCCESS, BSLP_PolicyProvider_AddRule(provider, &rule, &predicate));
+    }
+
+    TEST_ASSERT_EQUAL(0,
+                      BSL_TestUtils_LoadBundleFromCBOR(&LocalTestCtx, RFC9173_TestVectors_AppendixA1.hex_bundle_bib));
+    BSL_SecurityActionSet_Init(action_set);
+    const int res =
+        BSLP_QueryPolicy(provider, action_set, &LocalTestCtx.mock_bpa_ctr.bundle_ref, BSL_POLICYLOCATION_CLOUT);
+
+    BSLP_PolicyProvider_Destroy(provider);
+    return res;
+}
+
+/// Count the operations which the policy provider marked as invalid
+static size_t CountInvalid(const BSL_SecurityAction_t *action)
+{
+    size_t invalid = 0;
+    for (size_t i = 0; i < BSL_SecurityAction_CountSecOpers(action); i++)
+    {
+        if (BSL_SecOper_GetConclusion(BSL_SecurityAction_GetSecOperAtIndex(action, i)) == BSL_SECOP_CONCLUSION_INVALID)
+        {
+            invalid++;
+        }
+    }
+    return invalid;
+}
+
+static const BSL_SecRole_e all_roles[] = { BSL_SECROLE_SOURCE, BSL_SECROLE_VERIFIER, BSL_SECROLE_ACCEPTOR };
+
+/// Expected position of a role among operations of the same service
+static int RoleRank(BSL_SecRole_e role)
+{
+    switch (role)
+    {
+        case BSL_SECROLE_VERIFIER:
+            return 0;
+        case BSL_SECROLE_ACCEPTOR:
+            return 1;
+        case BSL_SECROLE_SOURCE:
+        default:
+            return 2;
+    }
+}
+
+/** Two operations of the same service over the same target are only valid as
+ * an acceptor and a source, and the acceptor is always first.
+ * This covers every pair of roles in both orders of evaluation.
+ */
+void test_SamplePolicyProvider_SameServiceRolePairs(void)
+{
+    const BSL_SecBlockType_e services[] = { BSL_SECBLOCKTYPE_BIB, BSL_SECBLOCKTYPE_BCB };
+    for (size_t svc = 0; svc < 2; svc++)
+    {
+        for (size_t first = 0; first < 3; first++)
+        {
+            for (size_t second = 0; second < 3; second++)
+            {
+                const OrderingRule_t rules[] = {
+                    { all_roles[first], services[svc], BSL_BLOCK_TYPE_PAYLOAD },
+                    { all_roles[second], services[svc], BSL_BLOCK_TYPE_PAYLOAD },
+                };
+                char msg[64];
+                snprintf(msg, sizeof(msg), "service %d roles %d then %d", (int)services[svc], (int)all_roles[first],
+                         (int)all_roles[second]);
+
+                BSL_SecurityActionSet_t action_set;
+                TEST_ASSERT_EQUAL_MESSAGE(BSL_SUCCESS, QueryOrderingRules(rules, 2, &action_set), msg);
+                const BSL_SecurityAction_t *action = BSL_SecurityActionSet_GetActionAtIndex(&action_set, 0);
+                TEST_ASSERT_EQUAL_MESSAGE(2, BSL_SecurityAction_CountSecOpers(action), msg);
+
+                const bool replacement =
+                    (all_roles[first] == BSL_SECROLE_ACCEPTOR && all_roles[second] == BSL_SECROLE_SOURCE)
+                    || (all_roles[first] == BSL_SECROLE_SOURCE && all_roles[second] == BSL_SECROLE_ACCEPTOR);
+                TEST_ASSERT_EQUAL_MESSAGE(replacement ? 0 : 1, CountInvalid(action), msg);
+
+                // a verifier is ahead of an acceptor, and both are ahead of a source
+                TEST_ASSERT_LESS_OR_EQUAL_MESSAGE(RoleRank(BSL_SecurityAction_GetSecOperAtIndex(action, 1)->_role),
+                                                  RoleRank(BSL_SecurityAction_GetSecOperAtIndex(action, 0)->_role),
+                                                  msg);
+                BSL_SecurityActionSet_Deinit(&action_set);
+            }
+        }
+    }
+}
+
+/** A BIB and a BCB operation over the same target are not duplicates in any
+ * combination of roles. The only disallowed combination is to verify a BCB
+ * and also process the BIB which it leaves encrypted.
+ */
+void test_SamplePolicyProvider_MixedServiceRolePairs(void)
+{
+    for (size_t bib = 0; bib < 3; bib++)
+    {
+        for (size_t bcb = 0; bcb < 3; bcb++)
+        {
+            for (size_t swap = 0; swap < 2; swap++)
+            {
+                const OrderingRule_t bib_rule = { all_roles[bib], BSL_SECBLOCKTYPE_BIB, BSL_BLOCK_TYPE_PAYLOAD };
+                const OrderingRule_t bcb_rule = { all_roles[bcb], BSL_SECBLOCKTYPE_BCB, BSL_BLOCK_TYPE_PAYLOAD };
+                const OrderingRule_t rules[]  = { swap ? bcb_rule : bib_rule, swap ? bib_rule : bcb_rule };
+                char                 msg[64];
+                snprintf(msg, sizeof(msg), "BIB role %d BCB role %d swap %d", (int)all_roles[bib], (int)all_roles[bcb],
+                         (int)swap);
+
+                const bool bib_source = all_roles[bib] == BSL_SECROLE_SOURCE;
+                const bool bcb_source = all_roles[bcb] == BSL_SECROLE_SOURCE;
+                const bool conflict   = !bib_source && (all_roles[bcb] == BSL_SECROLE_VERIFIER);
+
+                BSL_SecurityActionSet_t action_set;
+                TEST_ASSERT_EQUAL_MESSAGE(conflict ? BSL_ERR_POLICY_QUERY : BSL_SUCCESS,
+                                          QueryOrderingRules(rules, 2, &action_set), msg);
+                if (!conflict)
+                {
+                    const BSL_SecurityAction_t *action = BSL_SecurityActionSet_GetActionAtIndex(&action_set, 0);
+                    TEST_ASSERT_EQUAL_MESSAGE(2, BSL_SecurityAction_CountSecOpers(action), msg);
+                    TEST_ASSERT_EQUAL_MESSAGE(0, CountInvalid(action), msg);
+                    // the BIB is only ahead of the BCB when the BCB is being added
+                    TEST_ASSERT_EQUAL_MESSAGE(bcb_source,
+                                              BSL_SecOper_IsBIB(BSL_SecurityAction_GetSecOperAtIndex(action, 0)), msg);
+                }
+                BSL_SecurityActionSet_Deinit(&action_set);
+            }
+        }
+    }
+}
+
+/** Replace both a BIB and a BCB over the same target, in every order of
+ * evaluation, along with a new BIB over a different target.
+ */
+void test_SamplePolicyProvider_OrderIndependentOfRules(void)
+{
+    const OrderingRule_t expect[] = {
+        { BSL_SECROLE_ACCEPTOR, BSL_SECBLOCKTYPE_BCB, BSL_BLOCK_TYPE_PAYLOAD },
+        { BSL_SECROLE_ACCEPTOR, BSL_SECBLOCKTYPE_BIB, BSL_BLOCK_TYPE_PAYLOAD },
+        { BSL_SECROLE_SOURCE, BSL_SECBLOCKTYPE_BIB, BSL_BLOCK_TYPE_PAYLOAD },
+        { BSL_SECROLE_SOURCE, BSL_SECBLOCKTYPE_BCB, BSL_BLOCK_TYPE_PAYLOAD },
+    };
+    const OrderingRule_t other = { BSL_SECROLE_SOURCE, BSL_SECBLOCKTYPE_BIB, BSL_BLOCK_TYPE_PRIMARY };
+
+    for (size_t code = 0; code < 256; code++)
+    {
+        // each pair of bits is an index, use only the permutations
+        const size_t index[] = { code & 3, (code >> 2) & 3, (code >> 4) & 3, (code >> 6) & 3 };
+        if (((1U << index[0]) | (1U << index[1]) | (1U << index[2]) | (1U << index[3])) != 0xF)
+        {
+            continue;
+        }
+        const OrderingRule_t rules[] = { other, expect[index[0]], expect[index[1]], expect[index[2]],
+                                         expect[index[3]] };
+        char                 msg[64];
+        snprintf(msg, sizeof(msg), "permutation %zu%zu%zu%zu", index[0], index[1], index[2], index[3]);
+
+        BSL_SecurityActionSet_t action_set;
+        TEST_ASSERT_EQUAL_MESSAGE(BSL_SUCCESS, QueryOrderingRules(rules, 5, &action_set), msg);
+        const BSL_SecurityAction_t *action = BSL_SecurityActionSet_GetActionAtIndex(&action_set, 0);
+        TEST_ASSERT_EQUAL_MESSAGE(5, BSL_SecurityAction_CountSecOpers(action), msg);
+        TEST_ASSERT_EQUAL_MESSAGE(0, CountInvalid(action), msg);
+
+        size_t found = 0;
+        for (size_t i = 0; i < 5; i++)
+        {
+            const BSL_SecOper_t *secop = BSL_SecurityAction_GetSecOperAtIndex(action, i);
+            if (BSL_SecOper_GetTargetBlockNum(secop) == 0)
+            {
+                continue;
+            }
+            TEST_ASSERT_EQUAL_MESSAGE(expect[found].role, secop->_role, msg);
+            TEST_ASSERT_EQUAL_MESSAGE(expect[found].service, secop->_service_type, msg);
+            found++;
+        }
+        TEST_ASSERT_EQUAL_MESSAGE(4, found, msg);
+        BSL_SecurityActionSet_Deinit(&action_set);
+    }
+}
+
+/** A duplicate is found even when it is not next to the operation it duplicates.
+ */
+void test_SamplePolicyProvider_DuplicateAmongMany(void)
+{
+    const OrderingRule_t rules[] = {
+        { BSL_SECROLE_SOURCE, BSL_SECBLOCKTYPE_BIB, BSL_BLOCK_TYPE_PAYLOAD },
+        { BSL_SECROLE_ACCEPTOR, BSL_SECBLOCKTYPE_BIB, BSL_BLOCK_TYPE_PAYLOAD },
+        { BSL_SECROLE_SOURCE, BSL_SECBLOCKTYPE_BIB, BSL_BLOCK_TYPE_PAYLOAD },
+    };
+    BSL_SecurityActionSet_t action_set;
+    TEST_ASSERT_EQUAL(BSL_SUCCESS, QueryOrderingRules(rules, 3, &action_set));
+    const BSL_SecurityAction_t *action = BSL_SecurityActionSet_GetActionAtIndex(&action_set, 0);
+    TEST_ASSERT_EQUAL(3, BSL_SecurityAction_CountSecOpers(action));
+    TEST_ASSERT_TRUE(BSL_SecOper_IsRoleAcceptor(BSL_SecurityAction_GetSecOperAtIndex(action, 0)));
+    TEST_ASSERT_EQUAL(1, CountInvalid(action));
+    BSL_SecurityActionSet_Deinit(&action_set);
+}

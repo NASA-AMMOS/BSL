@@ -241,6 +241,69 @@ static bool BSLP_SecOperHasConflict(const BSL_SecOper_t *sec_oper, const BSLP_Se
     return false;
 }
 
+/** Processing phase of a security operation, lowest first.
+ * Everything which checks or removes an existing security block has to happen
+ * before anything which adds a new one, so that a failed check stops the
+ * action before the bundle is modified by a source.
+ * An existing BCB is removed before an existing BIB is checked, and a new BIB
+ * is added before a new BCB, because a BCB can encrypt the target of the BIB.
+ * A verifier is before an acceptor of the same service, because the acceptor
+ * removes what the verifier needs.
+ */
+static int BSLP_SecOperPhase(const BSL_SecOper_t *sec_oper)
+{
+    const bool is_bib = BSL_SecOper_IsBIB(sec_oper);
+    if (BSL_SecOper_IsRoleSource(sec_oper))
+    {
+        return is_bib ? 4 : 5;
+    }
+    return (is_bib ? 2 : 0) + (BSL_SecOper_IsRoleAcceptor(sec_oper) ? 1 : 0);
+}
+
+/** Determine if two security operations cannot be used together in one action.
+ * Two operations of the same service over the same target are duplicates in
+ * every combination of roles but one: an acceptor and a source, where the
+ * source replaces the block which the acceptor removes.
+ */
+static bool BSLP_SecOperIsDuplicate(const BSL_SecOper_t *left, const BSL_SecOper_t *right)
+{
+    if ((BSL_SecOper_GetTargetBlockNum(left) != BSL_SecOper_GetTargetBlockNum(right))
+        || (BSL_SecOper_IsBIB(left) != BSL_SecOper_IsBIB(right)))
+    {
+        return false;
+    }
+
+    const bool is_replacement = (BSL_SecOper_IsRoleAcceptor(left) && BSL_SecOper_IsRoleSource(right))
+                                || (BSL_SecOper_IsRoleSource(left) && BSL_SecOper_IsRoleAcceptor(right));
+    return !is_replacement;
+}
+
+/** Add an operation to the list, keeping the list ordered by phase.
+ * If the operation duplicates any one already in the list it is marked as invalid.
+ */
+static void BSLP_SecOperPtrList_InsertOrdered(BSLP_SecOperPtrList_t secops, BSL_SecOper_t *sec_oper)
+{
+    const int    phase    = BSLP_SecOperPhase(sec_oper);
+    const size_t size     = BSLP_SecOperPtrList_size(secops);
+    size_t       position = size;
+
+    for (size_t i = 0; i < size; i++)
+    {
+        const BSL_SecOper_t *comp = *BSLP_SecOperPtrList_cget(secops, i);
+        if (BSLP_SecOperIsDuplicate(sec_oper, comp))
+        {
+            BSL_LOG_WARNING("Duplicate security operation over target block %" PRIu64,
+                            BSL_SecOper_GetTargetBlockNum(sec_oper));
+            BSL_SecOper_SetConclusion(sec_oper, BSL_SECOP_CONCLUSION_INVALID);
+        }
+        if ((position == size) && (BSLP_SecOperPhase(comp) >= phase))
+        {
+            position = i;
+        }
+    }
+    BSLP_SecOperPtrList_push_at(secops, position, sec_oper);
+}
+
 int BSLP_QueryPolicy(void *user_data, BSL_SecurityActionSet_t *output_action_set, const BSL_BundleRef_t *bundle,
                      BSL_PolicyLocation_e location)
 {
@@ -307,72 +370,7 @@ int BSLP_QueryPolicy(void *user_data, BSL_SecurityActionSet_t *output_action_set
             continue;
         }
 
-        size_t i;
-        for (i = 0; i < BSLP_SecOperPtrList_size(secops); i++)
-        {
-            BSL_SecOper_t **comp = BSLP_SecOperPtrList_get(secops, i);
-            BSL_LOG_DEBUG("NEW SECOP (tgt=%d)(bib?=%d)(secblk=%d)", BSL_SecOper_GetTargetBlockNum(sec_oper),
-                          BSL_SecOper_IsBIB(sec_oper), BSL_SecOper_GetSecurityBlockNum(sec_oper));
-            BSL_LOG_DEBUG("comp SECOP (tgt=%d)(bib?=%d)(secblk=%d)", BSL_SecOper_GetTargetBlockNum(*comp),
-                          BSL_SecOper_IsBIB(*comp), BSL_SecOper_GetSecurityBlockNum(*comp));
-            if (BSL_SecOper_GetTargetBlockNum(*comp) == BSL_SecOper_GetTargetBlockNum(sec_oper))
-            {
-                // Both BIBs or BCBs in the same role are duplicates; an acceptor
-                // followed by a source of the same service replaces the block
-                if (!(BSL_SecOper_IsBIB(sec_oper) ^ BSL_SecOper_IsBIB(*comp))
-                    && (BSL_SecOper_IsRoleSource(sec_oper) == BSL_SecOper_IsRoleSource(*comp)))
-                {
-                    BSL_SecOper_SetConclusion(sec_oper, BSL_SECOP_CONCLUSION_INVALID);
-                }
-                // SOURCE BIB or ACCEPT BCB should come first
-                // true if ACC BIB or SRC BCB
-                if (BSL_SecOper_IsBIB(sec_oper) ^ BSL_SecOper_IsRoleSource(sec_oper))
-                {
-                    BSL_LOG_DEBUG("NEW OP AFTER COMP");
-                    BSLP_SecOperPtrList_push_at(secops, i + 1, sec_oper);
-                }
-                else
-                {
-                    BSL_LOG_DEBUG("NEW OP BEFORE COMP");
-                    BSLP_SecOperPtrList_push_at(secops, i, sec_oper);
-                }
-                break;
-            }
-
-            // security operation in list targets security operation
-            if (BSL_SecOper_GetTargetBlockNum(*comp) == BSL_SecOper_GetSecurityBlockNum(sec_oper))
-            {
-                BSLP_SecOperPtrList_push_at(secops, i, sec_oper);
-                break;
-            }
-
-            // new security operation targets security operation in list
-            if (BSL_SecOper_GetTargetBlockNum(sec_oper) == BSL_SecOper_GetSecurityBlockNum(*comp))
-            {
-                BSLP_SecOperPtrList_push_at(secops, i + 1, sec_oper);
-                break;
-            }
-
-            // same security block number, order by target
-            if (BSL_SecOper_GetSecurityBlockNum(sec_oper) == BSL_SecOper_GetSecurityBlockNum(*comp))
-            {
-                if (BSL_SecOper_GetTargetBlockNum(*comp) - BSL_SecOper_GetTargetBlockNum(sec_oper))
-                {
-                    BSLP_SecOperPtrList_push_at(secops, i, sec_oper);
-                }
-                else
-                {
-                    BSLP_SecOperPtrList_push_at(secops, i + 1, sec_oper);
-                }
-                break;
-            }
-        }
-
-        if (i >= BSLP_SecOperPtrList_size(secops))
-        {
-            BSL_LOG_DEBUG("append to end");
-            BSLP_SecOperPtrList_push_back(secops, sec_oper);
-        }
+        BSLP_SecOperPtrList_InsertOrdered(secops, sec_oper);
         BSL_LOG_INFO("Created sec operation for rule `%s`", m_string_get_cstr(rule->description));
     }
 
