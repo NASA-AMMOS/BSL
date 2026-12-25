@@ -24,7 +24,17 @@
 import logging
 import os
 
-from _test_util import BundleDestLoc, DataFormat, _TestCase, sc_config_modifier
+from cbor_diag import diag2cbor
+
+from _test_util import (
+    BundleDestLoc,
+    DataFormat,
+    _payload_btsd,
+    _run_through_clout,
+    _security_blocks,
+    _TestCase,
+    sc_config_modifier,
+)
 from test_bpa import TestAgent
 
 OWNPATH = os.path.dirname(os.path.abspath(__file__))
@@ -327,6 +337,71 @@ class TestBibHmacSha(TestAgent):
                 expected_output_format=DataFormat.CBORDIAG,
             )
         )
+
+    def test_exampleA_1_accept_and_source_same_location(self):
+        """Accept an existing BIB and source a replacement BIB over the same
+        target at the same interaction point."""
+        rx_data = _run_through_clout(
+            self,
+            _TestCase(
+                input_data=EXAMPLE_A_1_WITH_BIB,
+                expected_output=None,
+                sec_src_eid="ipn:3.0",
+                policy_config="data/default-scs/policy-exA.1-resign.json",
+                bundle_dest_loc=BundleDestLoc.CLIN,
+                key_set="data/default-scs/keyset-1.json",
+                input_data_format=DataFormat.CBORDIAG,
+                expected_output_format=DataFormat.ANYCBOR,
+            ),
+        )
+        # only the replacement BIB remains, from the new security source
+        bibs = _security_blocks(rx_data, 11)
+        self.assertEqual(1, len(bibs))
+        self.assertEqual([1], bibs[0][1])
+        self.assertEqual([2, [3, 0]], bibs[0][2])
+
+    def test_exampleA_1_accept_failure_skips_source(self):
+        """When the acceptor fails and the policy action is to do nothing, the
+        source at the same location is not executed. The bundle is forwarded
+        with its original BIB and without any new one."""
+        with sc_config_modifier(
+            os.path.join(OWNPATH, "data/default-scs/policy-exA.1-resign.json"),
+            modify={"key_name": "ExampleA.2"},
+            action_on_fail="nothing",
+        ) as policy_config:
+            self._single_test(
+                _TestCase(
+                    input_data=EXAMPLE_A_1_WITH_BIB,
+                    expected_output=EXAMPLE_A_1_WITH_BIB,
+                    sec_src_eid="ipn:3.0",
+                    policy_config=policy_config,
+                    bundle_dest_loc=BundleDestLoc.CLIN,
+                    key_set="data/default-scs/keyset-1.json",
+                    input_data_format=DataFormat.CBORDIAG,
+                    expected_output_format=DataFormat.CBORDIAG,
+                )
+            )
+
+    def test_exampleA_1_accept_failure_deletes_bundle(self):
+        """When the acceptor fails and the policy action is to delete the
+        bundle, nothing is forwarded and the source at the same location is
+        still pending when the policy is finalized."""
+        with sc_config_modifier(
+            os.path.join(OWNPATH, "data/default-scs/policy-exA.1-resign.json"),
+            modify={"key_name": "ExampleA.2"},
+        ) as policy_config:
+            self._single_test(
+                _TestCase(
+                    input_data=EXAMPLE_A_1_WITH_BIB,
+                    expected_output=r".*PP FINALIZE: Sec Oper from action 0 at index 1: STILL PENDING",
+                    sec_src_eid="ipn:3.0",
+                    policy_config=policy_config,
+                    bundle_dest_loc=BundleDestLoc.CLIN,
+                    key_set="data/default-scs/keyset-1.json",
+                    input_data_format=DataFormat.CBORDIAG,
+                    expected_output_format=DataFormat.ERR,
+                )
+            )
 
 
 class TestBcbAesGcm(TestAgent):
@@ -642,3 +717,71 @@ class TestBcbAesGcm(TestAgent):
                 expected_output_format=DataFormat.ERR,
             )
         )
+
+    def test_exampleA_2_accept_and_source_same_location(self):
+        """Accept an existing BCB and source a replacement BCB over the same
+        target at the same interaction point."""
+        rx_data = _run_through_clout(
+            self,
+            _TestCase(
+                input_data=EXAMPLE_A_2_WITH_BCB,
+                expected_output=None,
+                sec_src_eid="ipn:3.0",
+                policy_config="data/default-scs/policy-exA.2-reencrypt.json",
+                bundle_dest_loc=BundleDestLoc.CLIN,
+                key_set="data/default-scs/keyset-1.json",
+                input_data_format=DataFormat.CBORDIAG,
+                expected_output_format=DataFormat.ANYCBOR,
+            ),
+        )
+        # only the replacement BCB remains, from the new security source
+        bcbs = _security_blocks(rx_data, 12)
+        self.assertEqual(1, len(bcbs))
+        self.assertEqual([1], bcbs[0][1])
+        self.assertEqual([2, [3, 0]], bcbs[0][2])
+        # payload is ciphertext again, not the plaintext
+        plaintext = _payload_btsd(diag2cbor(EXAMPLE_A_NO_SEC))
+        self.assertNotEqual(plaintext, _payload_btsd(rx_data))
+
+    def test_exampleA_2_accept_failure_skips_source(self):
+        """When the acceptor fails and the policy action is to do nothing, the
+        source at the same location is not executed. The bundle is forwarded
+        with its original BCB and without any new one."""
+        with sc_config_modifier(
+            os.path.join(OWNPATH, "data/default-scs/policy-exA.2-reencrypt.json"),
+            modify={"key_name": "ExampleA.1"},
+            action_on_fail="nothing",
+        ) as policy_config:
+            self._single_test(
+                _TestCase(
+                    input_data=EXAMPLE_A_2_WITH_BCB,
+                    expected_output=EXAMPLE_A_2_WITH_BCB,
+                    sec_src_eid="ipn:3.0",
+                    policy_config=policy_config,
+                    bundle_dest_loc=BundleDestLoc.CLIN,
+                    key_set="data/default-scs/keyset-1.json",
+                    input_data_format=DataFormat.CBORDIAG,
+                    expected_output_format=DataFormat.CBORDIAG,
+                )
+            )
+
+    def test_exampleA_2_accept_failure_deletes_bundle(self):
+        """When the acceptor fails and the policy action is to delete the
+        bundle, nothing is forwarded and the source at the same location is
+        still pending when the policy is finalized."""
+        with sc_config_modifier(
+            os.path.join(OWNPATH, "data/default-scs/policy-exA.2-reencrypt.json"),
+            modify={"key_name": "ExampleA.1"},
+        ) as policy_config:
+            self._single_test(
+                _TestCase(
+                    input_data=EXAMPLE_A_2_WITH_BCB,
+                    expected_output=r".*PP FINALIZE: Sec Oper from action 0 at index 1: STILL PENDING",
+                    sec_src_eid="ipn:3.0",
+                    policy_config=policy_config,
+                    bundle_dest_loc=BundleDestLoc.CLIN,
+                    key_set="data/default-scs/keyset-1.json",
+                    input_data_format=DataFormat.CBORDIAG,
+                    expected_output_format=DataFormat.ERR,
+                )
+            )
